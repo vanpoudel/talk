@@ -147,12 +147,12 @@ export function Remote({
                 'Open it again whenever you’re ready.'
               ) : placed ? (
                 <>
-                  The prompter window opened on <b>{placed}</b>. Click <b>Fill this screen</b> on it.
+                  The prompter window opened on <b>{placed}</b>. Click anywhere on it once to make it full screen.
                 </>
               ) : (
                 <>
-                  Drag the new window onto your Elgato Prompter (it appears as a second monitor), then click{' '}
-                  <b>Fill this screen</b>.
+                  Drag the new window onto your Elgato Prompter (it appears as a second monitor), then click anywhere on
+                  it once to make it full screen.
                 </>
               )}
             </p>

@@ -19,7 +19,8 @@ import { CardDeck } from './components/CardDeck'
 import { type CardDraft, STARTER_CARDS, cardStats, draftsFromBody, serializeDrafts } from './cards'
 import { Remote } from './components/Remote'
 import { IdeaStudio } from './components/IdeaStudio'
-import { type Idea, ideaNotes } from './ideas'
+import { type Idea, ideaNotes, loadPrefs, savePrefs } from './ideas'
+import { InboxError, syncInbox } from './inbox'
 import { openDisplayWindow } from './link'
 import { countWords, readTime } from './speed'
 
@@ -106,6 +107,9 @@ function Library() {
   const [playing, setPlaying] = useState<Script | null>(null)
   const [remote, setRemote] = useState<{ script: Script; placed: string | null } | null>(null)
   const [studio, setStudio] = useState(false)
+  const [askPass, setAskPass] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [syncRev, setSyncRev] = useState(0)
   const [pane, setPane] = useState<Pane>('scripts')
   const [folderDialog, setFolderDialog] = useState<Folder | 'new' | null>(null)
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => void } | null>(null)
@@ -159,6 +163,53 @@ function Library() {
     setToast(msg)
     window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 2400)
   }
+
+  const syncNow = useCallback(
+    async (opts: { quiet?: boolean; passcode?: string } = {}) => {
+      if (syncing) return
+      const pass = opts.passcode ?? loadPrefs().passcode
+      if (!pass) {
+        if (!opts.quiet) setAskPass(true)
+        return
+      }
+      setSyncing(true)
+      try {
+        const { added, updated } = await syncInbox(pass)
+        if (opts.passcode) savePrefs({ ...loadPrefs(), passcode: opts.passcode })
+        setAskPass(false)
+        if (added.length || updated.length) {
+          await refresh()
+          setSyncRev((r) => r + 1)
+          const first = added[0] ?? updated[0]
+          setSelectedId(first.id)
+          const parts = [
+            added.length && `${added.length} new`,
+            updated.length && `${updated.length} updated`,
+          ].filter(Boolean)
+          flash(`From Claude: ${parts.join(', ')}`)
+        } else if (!opts.quiet) flash('Everything is up to date')
+      } catch (e) {
+        if (e instanceof InboxError && (e.code === 'bad_passcode' || e.code === 'no_passcode')) {
+          if (!opts.quiet) setAskPass(true)
+        } else if (!opts.quiet) flash(e instanceof Error ? e.message : 'Sync failed')
+        if (opts.passcode) throw e
+      } finally {
+        setSyncing(false)
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [syncing, refresh],
+  )
+
+  // Pick up anything new from Claude on open and whenever the tab comes back into view.
+  useEffect(() => {
+    if (!loaded) return
+    syncNow({ quiet: true })
+    const fn = () => document.visibilityState === 'visible' && syncNow({ quiet: true })
+    document.addEventListener('visibilitychange', fn)
+    return () => document.removeEventListener('visibilitychange', fn)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded])
 
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders])
 
@@ -364,6 +415,9 @@ function Library() {
           <button className="btn btn--mint ideas-btn" onClick={() => setStudio(true)} title="Find viral video ideas and get fresh scripts">
             <Icon name="spark" size={16} /> <span>Today’s ideas</span>
           </button>
+          <button className="btn btn--ghost" onClick={() => syncNow()} disabled={syncing} title="Get scripts and cue cards Claude prepared for you">
+            <Icon name="inbox" /> <span className="hide-sm">{syncing ? 'Syncing…' : 'Sync'}</span>
+          </button>
           <button className="btn btn--ghost" onClick={() => fileInput.current?.click()} title="Import a backup file">
             <Icon name="upload" /> <span className="hide-sm">Import</span>
           </button>
@@ -523,7 +577,7 @@ function Library() {
           <section className="panel editor">
             {selected ? (
               <Editor
-                key={selected.id}
+                key={`${selected.id}:${syncRev}`}
                 script={selected}
                 folders={folders}
                 narrow={narrow}
@@ -580,6 +634,8 @@ function Library() {
           </div>
         </Modal>
       )}
+
+      {askPass && <PasscodeDialog onClose={() => setAskPass(false)} onSubmit={(p) => syncNow({ passcode: p })} />}
 
       {toast && <div className="toast">{toast}</div>}
 
@@ -896,6 +952,55 @@ function Modal({ children, onClose }: { children: React.ReactNode; onClose: () =
         {children}
       </div>
     </div>
+  )
+}
+
+function PasscodeDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (p: string) => Promise<void> }) {
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!value.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      await onSubmit(value.trim())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That did not work')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal onClose={onClose}>
+      <form onSubmit={submit}>
+        <h3 className="modal__title modal__title--form">Connect to Claude</h3>
+        <p className="modal__body" style={{ marginTop: -6, marginBottom: 14 }}>
+          Enter your Tele24 passcode once. Scripts and cue cards Claude prepares for you will then appear here
+          automatically.
+        </p>
+        <input
+          className="input"
+          type="password"
+          autoFocus
+          autoComplete="current-password"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Passcode"
+          aria-label="Passcode"
+        />
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal__actions">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn--mint" disabled={busy || !value.trim()}>
+            {busy ? 'Connecting…' : 'Connect'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

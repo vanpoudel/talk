@@ -1,6 +1,6 @@
 // Tele24 service worker: keeps the app usable offline.
 // Network first for page loads (so updates arrive), cache first for built assets.
-const CACHE = 'tele24-v1'
+const CACHE = 'tele24-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/icon.svg', '/manifest.webmanifest'])))
@@ -16,7 +16,9 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return
+  const url = new URL(req.url)
+  // Never cache the API (inbox, ideas, health): always go to the network.
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
 
   if (req.mode === 'navigate') {
     e.respondWith(

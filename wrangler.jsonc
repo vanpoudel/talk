@@ -15,5 +15,6 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  "kv_namespaces": [{ "binding": "INBOX", "id": "b268f8d06bc14fd084e314295af4b337" }],
   "observability": { "enabled": true }
 }

@@ -20,7 +20,6 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
   const [settings, setSettings] = useState<PrompterSettings>(loadSettings)
   const [chrome, setChrome] = useState(true)
   const [elapsed, setElapsed] = useState(0)
-  const [isFull, setIsFull] = useState(!!document.fullscreenElement)
   const startedAt = useRef(Date.now())
   const total = cards.length
   const card = cards[index]
@@ -76,12 +75,6 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
     else document.documentElement.requestFullscreen().catch(() => {})
   }
-
-  useEffect(() => {
-    const fn = () => setIsFull(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', fn)
-    return () => document.removeEventListener('fullscreenchange', fn)
-  }, [])
 
   // Recording clock.
   useEffect(() => {
@@ -140,6 +133,12 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
   // Click either half, or swipe.
   const down = useRef<{ x: number; y: number } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
+    // On the second screen, the first click fills the screen (no box over the text).
+    if (linked && !document.fullscreenElement && fsSupported) {
+      document.documentElement.requestFullscreen().catch(() => {})
+      down.current = null
+      return
+    }
     down.current = { x: e.clientX, y: e.clientY }
   }
   const onPointerUp = (e: React.PointerEvent) => {
@@ -274,15 +273,6 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
         </button>
       </div>
 
-      {linked && !isFull && fsSupported && (
-        <button className="fill-screen" onClick={toggleFullscreen} onPointerDown={(e) => e.stopPropagation()}>
-          <Icon name="expand" size={20} />
-          <span>
-            <b>Fill this screen</b>
-            <small>Click here once the window is on your Prompter</small>
-          </span>
-        </button>
-      )}
 
       <div className="dock deck__dock" onPointerDown={(e) => e.stopPropagation()}>
         <button className="p-btn" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous card" title="Previous (←)">
