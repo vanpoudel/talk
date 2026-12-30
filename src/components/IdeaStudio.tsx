@@ -55,7 +55,7 @@ export function IdeaStudio(props: {
 
   async function run() {
     if (!prefs.passcode.trim()) {
-      setError(new StudioError('bad_passcode', 'Enter your Tele24 passcode first.'))
+      setError(new StudioError('bad_passcode', 'Enter your Talk passcode first.'))
       setPhase('error')
       return
     }
@@ -160,14 +160,14 @@ export function IdeaStudio(props: {
 
             {needsPasscode && (
               <label className="field">
-                <span className="field__label">Tele24 passcode</span>
+                <span className="field__label">Talk passcode</span>
                 <input
                   className="input"
                   type="password"
                   autoComplete="current-password"
                   value={prefs.passcode}
                   onChange={(e) => set({ passcode: e.target.value })}
-                  placeholder="Your Tele24 passcode"
+                  placeholder="Your Talk passcode"
                 />
               </label>
             )}

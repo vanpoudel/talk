@@ -1,4 +1,4 @@
-# Tele24
+# Talk
 
 A clean, black-and-white teleprompter. Save scripts in folders and read them word for word, or record freestyle from **cue cards**: one card per subtopic, each with a title and a few bullet points.
 
@@ -13,7 +13,7 @@ A clean, black-and-white teleprompter. Save scripts in folders and read them wor
 
 ## Today's ideas (vidIQ + Claude)
 
-Press **✨ Today's ideas**. Tele24's Worker asks Claude to research what's going viral in your niche through vidIQ's MCP server (trending videos, outliers, transcripts, keyword research), then write original teleprompter scripts that borrow the angle and structure, never the words. Scripts land in a **Daily ideas** folder with research notes (why it's hot, source videos, claims to check before recording).
+Press **✨ Today's ideas**. Talk's Worker asks Claude to research what's going viral in your niche through vidIQ's MCP server (trending videos, outliers, transcripts, keyword research), then write original teleprompter scripts that borrow the angle and structure, never the words. Scripts land in a **Daily ideas** folder with research notes (why it's hot, source videos, claims to check before recording).
 
 It needs three secrets on the `tele24` Worker (Cloudflare dashboard → Workers → tele24 → Settings → Variables and Secrets):
 

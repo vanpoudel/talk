@@ -1,4 +1,4 @@
-// Local storage for Tele24, kept in the browser's IndexedDB.
+// Local storage for Talk, kept in the browser's IndexedDB.
 // Everything stays on this device; use Export / Import to back up or move it.
 
 export interface Folder {
@@ -125,7 +125,7 @@ export async function exportBackup(): Promise<Backup> {
 export async function importBackup(data: unknown): Promise<{ folders: number; scripts: number }> {
   const b = data as Partial<Backup>
   if (!b || b.app !== 'tele24' || !Array.isArray(b.folders) || !Array.isArray(b.scripts)) {
-    throw new Error('This file is not a Tele24 backup.')
+    throw new Error('This file is not a Talk backup.')
   }
   for (const f of b.folders)
     if (f?.id && typeof f.name === 'string')
