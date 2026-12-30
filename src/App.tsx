@@ -104,7 +104,7 @@ function Library() {
   const [folders, setFolders] = useState<Folder[]>([])
   const [scripts, setScripts] = useState<Script[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [filter, setFilter] = useState<Filter>({ kind: 'all' })
+  const [filter, setFilter] = useState<Filter>({ kind: 'crm' })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [playing, setPlaying] = useState<Script | null>(null)
@@ -343,12 +343,12 @@ function Library() {
     setConfirm({
       title: `Delete “${f.name}”?`,
       body: n
-        ? `The folder goes, but its ${n} script${n === 1 ? '' : 's'} will stay in All scripts.`
+        ? `The folder goes, but its ${n} script${n === 1 ? '' : 's'} will stay in the Content CRM.`
         : 'It’s empty, so nothing else changes.',
       action: async () => {
         await deleteFolder(f.id)
         await refresh()
-        setFilter({ kind: 'all' })
+        setFilter({ kind: 'crm' })
         setFolderDialog(null)
         flash('Folder deleted')
       },
@@ -420,7 +420,7 @@ function Library() {
 
   const filterLabel =
     filter.kind === 'all' || filter.kind === 'crm'
-      ? 'All scripts'
+      ? 'All videos'
       : filter.kind === 'unfiled'
         ? 'Unfiled'
         : (folderById.get(filter.id)?.name ?? 'Folder')
@@ -479,14 +479,6 @@ function Library() {
             </div>
             <nav className="folder-list">
               <FolderChip
-                emoji={<Icon name="stack" size={17} />}
-                color="sky"
-                label="All scripts"
-                count={countFor({ kind: 'all' })}
-                active={filter.kind === 'all'}
-                onClick={() => pick({ kind: 'all' })}
-              />
-              <FolderChip
                 emoji={<Icon name="table" size={17} />}
                 color="sky"
                 label="Content CRM"
@@ -527,7 +519,7 @@ function Library() {
             onDelete={removeScript}
             onPatch={patchScript}
             onOpen={(sc) => {
-              setFilter({ kind: 'all' })
+              setFilter(sc.folderId && folderById.has(sc.folderId) ? { kind: 'folder', id: sc.folderId } : { kind: 'all' })
               setSelectedId(sc.id)
               setPane('editor')
             }}
