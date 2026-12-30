@@ -2,7 +2,7 @@
 // (Cloudflare KV); the app pulls them into this device's library. Sending the same id
 // again with a newer updatedAt updates the script here.
 
-import { type Folder, type Script, listFolders, listScripts, putFolder, putScript, uid } from './db'
+import { type Folder, type Script, type VideoStatus, listFolders, listScripts, putFolder, putScript, uid } from './db'
 import { loadPrefs } from './ideas'
 
 export interface InboxItem {
@@ -12,6 +12,8 @@ export interface InboxItem {
   mode?: 'script' | 'cards'
   folder?: string
   notes?: string
+  status?: VideoStatus
+  publishDate?: string
   updatedAt: number
 }
 
@@ -78,6 +80,8 @@ export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ adde
       body: item.body,
       mode: item.mode ?? 'script',
       notes: item.notes ?? prev?.notes,
+      status: item.status ?? prev?.status,
+      publishDate: item.publishDate ?? prev?.publishDate,
       folderId: prev ? prev.folderId : await folderFor(item.folder),
       createdAt: prev?.createdAt ?? now,
       updatedAt: now,

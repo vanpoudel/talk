@@ -24,7 +24,22 @@ export interface Script {
   notes?: string
   /** 'cards' = cue cards (a title and bullet points per card) for freestyle recording. */
   mode?: 'script' | 'cards'
+  /** Where the video is in the pipeline (Content CRM). */
+  status?: VideoStatus
+  /** Planned publish date, YYYY-MM-DD. */
+  publishDate?: string
 }
+
+export type VideoStatus = 'idea' | 'planning' | 'ready' | 'recorded' | 'editing' | 'published'
+
+export const VIDEO_STATUSES: { id: VideoStatus; label: string }[] = [
+  { id: 'idea', label: 'Idea' },
+  { id: 'planning', label: 'Planning' },
+  { id: 'ready', label: 'Ready to record' },
+  { id: 'recorded', label: 'Recorded' },
+  { id: 'editing', label: 'Editing' },
+  { id: 'published', label: 'Published' },
+]
 
 export interface Backup {
   app: 'tele24'

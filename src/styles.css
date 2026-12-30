@@ -1168,11 +1168,11 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 
 .deck__card.from-left { animation-name: slide-in-left; }
 
+.deck__progress { display: flex; align-items: center; gap: 12px; }
+
 .deck__num {
-  margin-bottom: 1.2em;
-  font-size: calc(min(1.5vw, 2.6vh) * var(--card-scale, 1));
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1690,7 +1690,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   .deck__stage { padding: 12vh 7vw 16vh; }
   .deck__title { font-size: calc(min(8vw, 7vh) * var(--card-scale, 1)); }
   .deck__bullets li { font-size: calc(min(5.2vw, 4.4vh) * var(--card-scale, 1)); }
-  .deck__num { font-size: calc(13px * var(--card-scale, 1)); }
+  .deck__num { font-size: 13px; }
   .deck__next { max-width: 50vw; font-size: 13px; }
 
   .p-panel { right: 10px; left: 10px; width: auto; bottom: 150px; max-height: calc(100vh - 180px); }
@@ -1714,3 +1714,212 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 }
 
 .form-error { margin: 8px 0 0; font-size: 13px; color: var(--danger); }
+
+/* ------------------------------------------------------------------ content CRM */
+
+.layout.is-crm { grid-template-columns: 240px minmax(0, 1fr); }
+
+.crm { min-width: 0; }
+
+.crm__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px 12px;
+}
+
+.crm__titles { flex: 1; min-width: 0; }
+
+.crm__titles h2 { margin: 0; font-size: 18px; font-weight: 600; }
+
+.crm__titles p { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
+
+.crm__search { width: 240px; margin: 0; }
+
+.crm__add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  margin: 4px 24px 12px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--r);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text-3);
+}
+
+.crm__add:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06); }
+
+.crm__add input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font-size: 14px; }
+
+.crm__add input::placeholder { color: var(--text-3); }
+
+.crm__filters {
+  display: flex;
+  gap: 6px;
+  padding: 0 24px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.crm__filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.crm__filters button:hover { background: var(--subtle); color: var(--text); }
+
+.crm__filters button.is-on { background: var(--text); border-color: var(--text); color: #fff; }
+
+.crm__filters button span { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+.crm__filters button.is-on span { color: rgba(255, 255, 255, 0.6); }
+
+.crm__filters button.is-on .dot { box-shadow: 0 0 0 1.5px #fff; }
+
+.crm__table-wrap { flex: 1; min-height: 0; overflow: auto; }
+
+.crm__table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+.crm__table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.crm__table th:first-child,
+.crm__table td:first-child { padding-left: 24px; }
+
+.crm__table th:last-child,
+.crm__table td:last-child { padding-right: 24px; }
+
+.crm__sort { display: inline-flex; align-items: center; gap: 4px; color: inherit; font-weight: 500; }
+
+.crm__sort:hover,
+.crm__sort.is-on { color: var(--text); }
+
+.crm__table td {
+  height: 48px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.crm__table tbody tr:hover { background: var(--bg); }
+
+.crm__title { width: 44%; }
+
+.crm__title button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  text-align: left;
+}
+
+.crm__title button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.crm__muted { color: var(--text-2); font-size: 13px; white-space: nowrap; }
+
+.status-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 26px 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 10px center;
+  cursor: pointer;
+}
+
+.status-select:hover { border-color: var(--line-strong); }
+
+.status-select select {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.status-select:focus-within { border-color: var(--text); }
+
+/* status dots: a grey scale that darkens as the video moves along */
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot--idea { border: 1.5px solid #a1a1aa; }
+.dot--planning { background: #d4d4d8; }
+.dot--ready { background: #a1a1aa; }
+.dot--recorded { background: #71717a; }
+.dot--editing { background: #3f3f46; }
+.dot--published { background: #0a0a0a; }
+
+.crm__date {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: none;
+  font-size: 13px;
+  color: var(--text-2);
+  outline: 0;
+}
+
+.crm__date:hover { border-color: var(--line); }
+
+.crm__date:focus { border-color: var(--text); color: var(--text); }
+
+@media (max-width: 1100px) {
+  .layout.is-crm { grid-template-columns: 210px minmax(0, 1fr); }
+  .crm__col-folder { display: none; }
+}
+
+@media (max-width: 860px) {
+  .crm__head { flex-wrap: wrap; padding: 12px 14px 10px; }
+  .crm__search { width: 100%; }
+  .crm__add { margin: 0 14px 10px; }
+  .crm__filters { padding: 0 14px 10px; }
+  .crm__col-type,
+  .crm__col-folder,
+  .crm__col-date { display: none; }
+  .crm__table th:first-child,
+  .crm__table td:first-child { padding-left: 14px; }
+  .crm__table th:last-child,
+  .crm__table td:last-child { padding-right: 14px; }
+  .crm__table th:last-child,
+  .crm__table td:last-child { display: none; }
+}

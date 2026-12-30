@@ -233,10 +233,6 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
       >
         {card ? (
           <article key={index} className={`deck__card ${dir > 0 ? 'from-right' : 'from-left'}`}>
-            <div className="deck__num">
-              {String(index + 1).padStart(2, '0')}
-              <span> / {String(total).padStart(2, '0')}</span>
-            </div>
             {card.title && <h1 className="deck__title">{card.title}</h1>}
             {card.bullets.length > 0 && (
               <ul className="deck__bullets">
@@ -254,10 +250,18 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
         )}
 
         <footer className="deck__foot">
+          <div className="deck__progress">
+            {total > 0 && (
+              <span className="deck__num">
+                {index + 1}
+                <span> / {total}</span>
+              </span>
+            )}
           <div className="deck__dots" aria-hidden="true">
             {cards.map((_, i) => (
               <span key={i} className={i === index ? 'is-on' : i < index ? 'is-past' : ''} />
             ))}
+          </div>
           </div>
           <div className="deck__next">{next ? <>Next: {next.title || `Card ${index + 2}`}</> : total ? 'Last card' : ''}</div>
         </footer>

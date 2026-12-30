@@ -25,6 +25,7 @@ const paths: Record<string, string> = {
   gauge: 'M12 14l4-4M4.9 19a9 9 0 1 1 14.2 0',
   cards: 'M7 4h12a1 1 0 0 1 1 1v12M4 8h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM7 12h6M7 16h4',
   up: 'M6 15l6-6 6 6',
+  table: 'M4 5h16v14H4zM4 10h16M4 15h16M10 10v9',
   down: 'M6 9l6 6 6-6',
   screen: 'M3 5h18v11H3zM8 20h8M12 16v4',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.5 2.5M15.2 15.2l2.5 2.5M6.3 17.7l2.5-2.5M15.2 8.8l2.5-2.5',

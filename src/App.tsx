@@ -3,6 +3,8 @@ import {
   type Folder,
   type FolderColor,
   type Script,
+  type VideoStatus,
+  VIDEO_STATUSES,
   deleteFolder,
   deleteScript,
   exportBackup,
@@ -16,6 +18,7 @@ import {
 import { Icon } from './components/Icon'
 import { Prompter } from './components/Prompter'
 import { CardDeck } from './components/CardDeck'
+import { Crm } from './components/Crm'
 import { type CardDraft, STARTER_CARDS, cardStats, draftsFromBody, serializeDrafts } from './cards'
 import { Remote } from './components/Remote'
 import { IdeaStudio } from './components/IdeaStudio'
@@ -24,7 +27,7 @@ import { InboxError, syncInbox } from './inbox'
 import { openDisplayWindow } from './link'
 import { countWords, readTime } from './speed'
 
-type Filter = { kind: 'all' } | { kind: 'unfiled' } | { kind: 'folder'; id: string }
+type Filter = { kind: 'all' } | { kind: 'unfiled' } | { kind: 'crm' } | { kind: 'folder'; id: string }
 type Pane = 'folders' | 'scripts' | 'editor'
 
 const SAMPLE = `Welcome to Talk.
@@ -228,6 +231,8 @@ function Library() {
   const countFor = (f: Filter) =>
     f.kind === 'all'
       ? scripts.length
+      : f.kind === 'crm'
+        ? scripts.length
       : f.kind === 'unfiled'
         ? scripts.filter((s) => !s.folderId).length
         : scripts.filter((s) => s.folderId === f.id).length
@@ -271,6 +276,24 @@ function Library() {
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
     if (immediate) flushSave()
     else saveTimer.current = window.setTimeout(flushSave, 350)
+  }
+
+  /** Changes a script that is not necessarily the one open in the editor (Content CRM). */
+  async function patchScript(id: string, patch: Partial<Script>) {
+    const cur = scripts.find((x) => x.id === id)
+    if (!cur) return
+    if (pending.current?.id === id) await flushSave()
+    const next = { ...cur, ...patch, updatedAt: Date.now() }
+    setScripts((all) => all.map((x) => (x.id === id ? next : x)))
+    await putScript(next)
+  }
+
+  async function addVideo(title: string) {
+    const now = Date.now()
+    const s: Script = { id: uid(), title, body: serializeDrafts(STARTER_CARDS), mode: 'cards', status: 'idea', folderId: null, createdAt: now, updatedAt: now }
+    await putScript(s)
+    await refresh()
+    flash(`Added “${title}”`)
   }
 
   useEffect(() => {
@@ -391,7 +414,7 @@ function Library() {
   }
 
   const filterLabel =
-    filter.kind === 'all'
+    filter.kind === 'all' || filter.kind === 'crm'
       ? 'All scripts'
       : filter.kind === 'unfiled'
         ? 'Unfiled'
@@ -402,7 +425,9 @@ function Library() {
     if (narrow) setPane('scripts')
   }
 
-  const show = (p: Pane) => !narrow || pane === p
+  const isCrm = filter.kind === 'crm'
+  const show = (p: Pane) => !isCrm && (!narrow || pane === p)
+  const showFolders = !narrow || pane === 'folders'
 
   return (
     <div className="app">
@@ -438,8 +463,8 @@ function Library() {
         </div>
       </header>
 
-      <main className={`layout ${narrow ? `layout--narrow pane-${pane}` : ''}`}>
-        {show('folders') && (
+      <main className={`layout ${narrow ? `layout--narrow pane-${pane}` : ''} ${isCrm ? 'is-crm' : ''}`}>
+        {(isCrm ? showFolders : show('folders')) && (
           <aside className="panel folders">
             <div className="panel__head">
               <h2>Folders</h2>
@@ -455,6 +480,17 @@ function Library() {
                 count={countFor({ kind: 'all' })}
                 active={filter.kind === 'all'}
                 onClick={() => pick({ kind: 'all' })}
+              />
+              <FolderChip
+                emoji={<Icon name="table" size={17} />}
+                color="sky"
+                label="Content CRM"
+                count={countFor({ kind: 'crm' })}
+                active={isCrm}
+                onClick={() => {
+                  setFilter({ kind: 'crm' })
+                  if (narrow) setPane('scripts')
+                }}
               />
               {folders.length > 0 && <div className="folder-list__rule" />}
               {folders.map((f) => (
@@ -474,6 +510,22 @@ function Library() {
               </button>
             </nav>
           </aside>
+        )}
+
+        {isCrm && (!narrow || pane !== 'folders') && (
+          <Crm
+            scripts={scripts}
+            folders={folders}
+            narrow={narrow}
+            onShowFolders={() => setPane('folders')}
+            onAdd={addVideo}
+            onPatch={patchScript}
+            onOpen={(sc) => {
+              setFilter({ kind: 'all' })
+              setSelectedId(sc.id)
+              setPane('editor')
+            }}
+          />
         )}
 
         {show('scripts') && (
@@ -759,6 +811,19 @@ function Editor(props: {
           {props.folders.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
+            </option>
+          ))}
+        </select>
+        <select
+          className="select"
+          value={s.status ?? 'idea'}
+          onChange={(e) => props.onChange({ status: e.target.value as VideoStatus }, true)}
+          aria-label="Status"
+          title="Status in your Content CRM"
+        >
+          {VIDEO_STATUSES.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
             </option>
           ))}
         </select>
