@@ -81,6 +81,7 @@ export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ adde
       mode: item.mode ?? 'script',
       notes: item.notes ?? prev?.notes,
       status: item.status ?? prev?.status,
+      note: prev?.note,
       publishDate: item.publishDate ?? prev?.publishDate,
       folderId: prev ? prev.folderId : await folderFor(item.folder),
       createdAt: prev?.createdAt ?? now,

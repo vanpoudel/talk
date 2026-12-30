@@ -28,6 +28,8 @@ export interface Script {
   status?: VideoStatus
   /** Planned publish date, YYYY-MM-DD. */
   publishDate?: string
+  /** Short tracking note shown in the Content CRM. */
+  note?: string
 }
 
 export type VideoStatus = 'idea' | 'planning' | 'ready' | 'recorded' | 'editing' | 'published'

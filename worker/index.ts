@@ -183,7 +183,9 @@ export default {
           const v = await env.INBOX.get(k.name)
           if (v) {
             try {
-              items.push(JSON.parse(v))
+              const parsed = JSON.parse(v)
+              if (Array.isArray(parsed?.items)) items.push(...parsed.items)
+              else items.push(parsed)
             } catch {
               /* skip bad entries */
             }
