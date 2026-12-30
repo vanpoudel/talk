@@ -1,4 +1,4 @@
-// Tele24 backend (Cloudflare Worker).
+// Talk backend (Cloudflare Worker).
 // Serves the static app, plus one private endpoint: POST /api/ideas.
 // That endpoint asks Claude (Anthropic Messages API) to research what is going viral
 // through vidIQ's MCP server, then write original scripts. The response is streamed

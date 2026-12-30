@@ -27,7 +27,7 @@ import { countWords, readTime } from './speed'
 type Filter = { kind: 'all' } | { kind: 'unfiled' } | { kind: 'folder'; id: string }
 type Pane = 'folders' | 'scripts' | 'editor'
 
-const SAMPLE = `Welcome to Tele24.
+const SAMPLE = `Welcome to Talk.
 
 This is a word-for-word script. Press Roll it to start scrolling.
 
@@ -79,7 +79,7 @@ export default function App() {
 function DisplayWindow({ scriptId }: { scriptId: string }) {
   const [script, setScript] = useState<Script | null | undefined>(undefined)
   useEffect(() => {
-    document.title = 'Tele24 · Prompter screen'
+    document.title = 'Talk · Prompter screen'
     listScripts().then((all) => setScript(all.find((s) => s.id === scriptId) ?? null))
   }, [scriptId])
   if (script === undefined) return null
@@ -132,7 +132,7 @@ function Library() {
       if (s.length === 0 && !localStorage.getItem('tele24.seeded')) {
         const folder: Folder = { id: uid(), name: 'Getting started', color: 'mint', emoji: '', createdAt: now }
         await putFolder(folder)
-        const script: Script = { id: uid(), title: 'Welcome to Tele24', body: SAMPLE, folderId: folder.id, createdAt: now, updatedAt: now }
+        const script: Script = { id: uid(), title: 'Welcome to Talk', body: SAMPLE, folderId: folder.id, createdAt: now, updatedAt: now }
         await putScript(script)
         f = [folder]
         firstId = script.id
@@ -408,8 +408,8 @@ function Library() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand__mark" aria-hidden="true" />
-          <span className="brand__name">Tele24</span>
+          <Logo size={24} />
+          <span className="brand__name">Talk</span>
         </div>
         <div className="topbar__actions">
           <button className="btn btn--mint ideas-btn" onClick={() => setStudio(true)} title="Find viral video ideas and get fresh scripts">
@@ -977,7 +977,7 @@ function PasscodeDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: 
       <form onSubmit={submit}>
         <h3 className="modal__title modal__title--form">Connect to Claude</h3>
         <p className="modal__body" style={{ marginTop: -6, marginBottom: 14 }}>
-          Enter your Tele24 passcode once. Scripts and cue cards Claude prepares for you will then appear here
+          Enter your Talk passcode once. Scripts and cue cards Claude prepares for you will then appear here
           automatically.
         </p>
         <input
@@ -1048,5 +1048,20 @@ function FolderDialog(props: {
         </div>
       </form>
     </Modal>
+  )
+}
+
+/** Talk's mark: a speech bubble holding two lines of a script. */
+function Logo({ size = 24 }: { size?: number }) {
+  return (
+    <svg className="brand__mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="24" height="24" rx="6" fill="currentColor" />
+      <path
+        d="M6.4 5.8h11.2a1.9 1.9 0 0 1 1.9 1.9v6.6a1.9 1.9 0 0 1-1.9 1.9h-6.3l-3.6 3v-3H6.4a1.9 1.9 0 0 1-1.9-1.9V7.7a1.9 1.9 0 0 1 1.9-1.9z"
+        fill="#fff"
+      />
+      <rect x="7.4" y="8.9" width="9.2" height="1.7" rx="0.85" fill="currentColor" />
+      <rect x="7.4" y="11.9" width="5.6" height="1.7" rx="0.85" fill="currentColor" />
+    </svg>
   )
 }

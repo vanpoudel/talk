@@ -1,6 +1,6 @@
 {
-  "name": "Tele24 Teleprompter",
-  "short_name": "Tele24",
+  "name": "Talk — teleprompter and cue cards",
+  "short_name": "Talk",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

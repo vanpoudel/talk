@@ -1,4 +1,4 @@
-// Tele24 service worker: keeps the app usable offline.
+// Talk service worker: keeps the app usable offline.
 // Network first for page loads (so updates arrive), cache first for built assets.
 const CACHE = 'tele24-v2'
 
