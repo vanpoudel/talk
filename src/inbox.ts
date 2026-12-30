@@ -2,7 +2,7 @@
 // (Cloudflare KV); the app pulls them into this device's library. Sending the same id
 // again with a newer updatedAt updates the script here.
 
-import { type Folder, type Script, type VideoStatus, listFolders, listScripts, putFolder, putScript, uid } from './db'
+import { type Folder, type Script, type VideoStatus, listFolders, listScripts, putFolder, putScript, deleteScript, uid } from './db'
 import { loadPrefs } from './ideas'
 
 export interface InboxItem {
@@ -10,6 +10,11 @@ export interface InboxItem {
   title: string
   body: string
   mode?: 'script' | 'cards'
+  /** Optional: both versions of one video. */
+  script?: string
+  cards?: string
+  /** Removes this item from the app. */
+  deleted?: boolean
   folder?: string
   notes?: string
   status?: VideoStatus
@@ -36,7 +41,7 @@ export class InboxError extends Error {
 }
 
 /** Pulls new or updated items. Returns the scripts that were added or changed. */
-export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ added: Script[]; updated: Script[] }> {
+export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ added: Script[]; updated: Script[]; removed: Script[] }> {
   if (!passcode) throw new InboxError('no_passcode', 'Enter your passcode to sync.')
   const res = await fetch('/api/inbox', { headers: { 'x-tele24-passcode': passcode } })
   if (!res.ok) {
@@ -53,8 +58,8 @@ export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ adde
   }
   const { items } = (await res.json()) as { items: InboxItem[] }
   const seen = loadSeen()
-  const fresh = (items ?? []).filter((i) => i && i.id && typeof i.body === 'string' && (seen[i.id] ?? 0) < (i.updatedAt ?? 1))
-  if (!fresh.length) return { added: [], updated: [] }
+  const fresh = (items ?? []).filter((i) => i && i.id && (typeof i.body === 'string' || i.deleted) && (seen[i.id] ?? 0) < (i.updatedAt ?? 1))
+  if (!fresh.length) return { added: [], updated: [], removed: [] }
 
   const folders = await listFolders()
   const existing = new Map((await listScripts()).map((s) => [s.id, s]))
@@ -71,14 +76,27 @@ export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ adde
 
   const added: Script[] = []
   const updated: Script[] = []
+  const removed: Script[] = []
   const now = Date.now()
   for (const item of fresh) {
     const prev = existing.get(item.id)
+    seen[item.id] = item.updatedAt ?? 1
+    if (item.deleted) {
+      if (prev) {
+        await deleteScript(item.id)
+        removed.push(prev)
+      }
+      continue
+    }
+    const mode = item.mode ?? 'script'
+    const body = (mode === 'cards' ? item.cards : item.script) ?? item.body
+    const alt = (mode === 'cards' ? item.script : item.cards) ?? prev?.altBody
     const s: Script = {
       id: item.id,
       title: item.title,
-      body: item.body,
-      mode: item.mode ?? 'script',
+      body,
+      altBody: alt,
+      mode,
       notes: item.notes ?? prev?.notes,
       status: item.status ?? prev?.status,
       note: prev?.note,
@@ -89,8 +107,7 @@ export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ adde
     }
     await putScript(s)
     ;(prev ? updated : added).push(s)
-    seen[item.id] = item.updatedAt ?? 1
   }
   localStorage.setItem(SEEN_KEY, JSON.stringify(seen))
-  return { added, updated }
+  return { added, updated, removed }
 }

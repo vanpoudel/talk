@@ -24,6 +24,8 @@ export interface Script {
   notes?: string
   /** 'cards' = cue cards (a title and bullet points per card) for freestyle recording. */
   mode?: 'script' | 'cards'
+  /** The other version of this video: the script while cards are shown, or the cards while the script is shown. */
+  altBody?: string
   /** Where the video is in the pipeline (Content CRM). */
   status?: VideoStatus
   /** Planned publish date, YYYY-MM-DD. */

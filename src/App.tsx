@@ -177,17 +177,19 @@ function Library() {
       }
       setSyncing(true)
       try {
-        const { added, updated } = await syncInbox(pass)
+        const { added, updated, removed } = await syncInbox(pass)
         if (opts.passcode) savePrefs({ ...loadPrefs(), passcode: opts.passcode })
         setAskPass(false)
-        if (added.length || updated.length) {
+        if (added.length || updated.length || removed.length) {
           await refresh()
           setSyncRev((r) => r + 1)
           const first = added[0] ?? updated[0]
-          setSelectedId(first.id)
+          if (first) setSelectedId(first.id)
+          else if (removed.some((r) => r.id === selectedId)) setSelectedId(null)
           const parts = [
             added.length && `${added.length} new`,
             updated.length && `${updated.length} updated`,
+            removed.length && `${removed.length} removed`,
           ].filter(Boolean)
           flash(`From Claude: ${parts.join(', ')}`)
         } else if (!opts.quiet) flash('Everything is up to date')
@@ -785,8 +787,10 @@ function Editor(props: {
 
   function setMode(mode: 'script' | 'cards') {
     if (mode === (s.mode ?? 'script')) return
-    if (mode === 'cards' && !s.body.trim()) props.onChange({ mode, body: serializeDrafts(STARTER_CARDS) }, true)
-    else props.onChange({ mode }, true)
+    // Each video keeps both versions: switching shows the other one and keeps this one.
+    const other = s.altBody ?? ''
+    const body = other.trim() ? other : mode === 'cards' ? serializeDrafts(STARTER_CARDS) : ''
+    props.onChange({ mode, body, altBody: s.body }, true)
   }
 
   return (
@@ -800,9 +804,11 @@ function Editor(props: {
         <div className="seg seg--mode" role="tablist" aria-label="Type">
           <button role="tab" aria-selected={!isCards} className={!isCards ? 'is-on' : ''} onClick={() => setMode('script')}>
             <Icon name="text" size={15} /> Script
+            {isCards && !!s.altBody?.trim() && <i className="seg__dot" title="This video has a script" />}
           </button>
           <button role="tab" aria-selected={isCards} className={isCards ? 'is-on' : ''} onClick={() => setMode('cards')}>
             <Icon name="cards" size={15} /> Cue cards
+            {!isCards && !!s.altBody?.trim() && <i className="seg__dot" title="This video has cue cards" />}
           </button>
         </div>
         <select

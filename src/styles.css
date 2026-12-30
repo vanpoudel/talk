@@ -1981,3 +1981,5 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   .crm__actions { width: 40px; }
   .crm__actions .icon-btn:last-child { display: none; }
 }
+
+.seg__dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; margin-left: 2px; display: inline-block; }
