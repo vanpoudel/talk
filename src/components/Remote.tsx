@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Script } from '../db'
+import { parseCards } from '../cards'
 import { type Command, type Message, type Status, channel } from '../link'
-import { formatClock, speedLabel } from '../speed'
+import { formatClock } from '../speed'
 import { Icon } from './Icon'
-import { Teli } from './Teli'
 
 /**
- * The main-screen remote for two-screen mode. The prompter itself runs in its own window
- * (on the Elgato Prompter or any second monitor), and this panel drives it.
+ * Main-screen remote for two-screen mode. The prompter (or cue cards) runs in its own
+ * window on the Elgato Prompter or any second monitor, and this panel drives it.
  */
 export function Remote({
   script,
@@ -20,6 +20,8 @@ export function Remote({
   onReopen: () => void
   onClose: () => void
 }) {
+  const isCards = script.mode === 'cards'
+  const cards = useMemo(() => (isCards ? parseCards(script.body) : []), [isCards, script.body])
   const [status, setStatus] = useState<Status | null>(null)
   const [lost, setLost] = useState(false)
   const bc = useRef<BroadcastChannel | null>(null)
@@ -44,7 +46,6 @@ export function Remote({
         setStatus(m.status)
       }
     }
-    // Ask the display window to report in (it may already be open).
     const ping = window.setInterval(() => send({ type: 'hello' }), 1000)
     send({ type: 'hello' })
     return () => {
@@ -54,84 +55,89 @@ export function Remote({
     }
   }, [script.id, send])
 
-  // Keep the preview in step with the prompter.
   useEffect(() => {
     const el = previewRef.current
-    if (el && status) el.scrollTop = status.progress * (el.scrollHeight - el.clientHeight)
-  }, [status])
+    if (el && status && !isCards) el.scrollTop = status.progress * (el.scrollHeight - el.clientHeight)
+  }, [status, isCards])
 
-  // Keyboard on the main screen drives the prompter, so focus never has to leave this window.
+  const stop = useCallback(() => {
+    send({ type: 'close' })
+    onClose()
+  }, [send, onClose])
+
+  // The keyboard on the main screen drives the second screen.
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('input, select, textarea')) return
-      const map: Record<string, Command> = {
-        ' ': { type: 'toggle' },
-        Enter: { type: 'toggle' },
-        k: { type: 'toggle' },
-        ArrowUp: { type: 'speed', delta: 1 },
-        ArrowDown: { type: 'speed', delta: -1 },
-        ArrowLeft: { type: 'nudge', lines: -2 },
-        PageUp: { type: 'nudge', lines: -2 },
-        ArrowRight: { type: 'nudge', lines: 2 },
-        PageDown: { type: 'nudge', lines: 2 },
-        '+': { type: 'size', delta: 1 },
-        '=': { type: 'size', delta: 1 },
-        '-': { type: 'size', delta: -1 },
-        r: { type: 'restart' },
-        Home: { type: 'restart' },
+      const k = e.key
+      let cmd: Command | null = null
+      if (isCards) {
+        if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) cmd = { type: 'card', delta: 1 }
+        else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) cmd = { type: 'card', delta: -1 }
+        else if (k === 'Home') cmd = { type: 'goto', index: 0 }
+        else if (/^[1-9]$/.test(k)) cmd = { type: 'goto', index: Number(k) - 1 }
+      } else {
+        if (k === ' ' || k === 'Enter' || k === 'k') cmd = { type: 'toggle' }
+        else if (k === 'ArrowUp') cmd = { type: 'speed', delta: 1 }
+        else if (k === 'ArrowDown') cmd = { type: 'speed', delta: -1 }
+        else if (k === 'ArrowLeft' || k === 'PageUp') cmd = { type: 'nudge', lines: -2 }
+        else if (k === 'ArrowRight' || k === 'PageDown') cmd = { type: 'nudge', lines: 2 }
+        else if (k === 'r' || k === 'Home') cmd = { type: 'restart' }
       }
-      const cmd = map[e.key]
+      if (k === '+' || k === '=') cmd = { type: 'size', delta: 1 }
+      if (k === '-') cmd = { type: 'size', delta: -1 }
       if (cmd) {
         e.preventDefault()
         send(cmd)
-      } else if (e.key === 'm' && status) {
+      } else if (k === 'm' && status) {
         send({ type: 'settings', patch: { mirror: !status.settings.mirror } })
-      } else if (e.key === 'Escape') {
+      } else if (k === 'Escape') {
         stop()
       }
     }
     window.addEventListener('keydown', fn)
     return () => window.removeEventListener('keydown', fn)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [send, status])
-
-  const stop = () => {
-    send({ type: 'close' })
-    onClose()
-  }
+  }, [send, status, isCards, stop])
 
   const seek = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    send({ type: 'seek', ratio: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) })
+    const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
+    if (isCards) send({ type: 'goto', index: Math.round(ratio * Math.max(0, cards.length - 1)) })
+    else send({ type: 'seek', ratio })
   }
 
   const s = status?.settings
-  const label = s ? speedLabel(s.speed) : null
   const connected = !!status
+  const ci = status?.card?.index ?? 0
+  const current = cards[ci]
+  const upNext = cards[ci + 1]
+
+  const stateText = connected
+    ? isCards
+      ? `Card ${ci + 1} of ${cards.length}`
+      : status!.playing
+        ? 'Scrolling'
+        : status!.ended
+          ? 'Finished'
+          : 'Ready'
+    : lost
+      ? 'Prompter window closed'
+      : 'Waiting for the prompter window'
 
   return (
     <div className="remote">
       <div className="remote__card">
         <header className="remote__head">
-          <button className="icon-btn" onClick={stop} aria-label="Stop and close the prompter window" title="Close (Esc)">
-            <Icon name="back" />
-          </button>
           <div className="remote__titles">
             <div className="remote__kicker">
-              <span className={`live-dot ${connected ? (status!.playing ? 'is-live' : 'is-on') : ''}`} />
-              {connected
-                ? status!.playing
-                  ? 'Rolling on your Prompter'
-                  : status!.ended
-                    ? 'Finished. Nice take!'
-                    : 'Connected to your Prompter'
-                : lost
-                  ? 'The prompter window was closed'
-                  : 'Looking for the prompter window…'}
+              <span className={`live-dot ${connected ? 'is-on' : ''}`} />
+              {stateText}
             </div>
-            <h2 className="truncate">{script.title || 'Untitled script'}</h2>
+            <h2 className="truncate">{script.title || 'Untitled'}</h2>
           </div>
-          <Teli size={52} mood={!connected ? 'sleepy' : status!.ended ? 'wrap' : status!.playing ? (label?.mood ?? 'happy') : 'calm'} />
+          <button className="btn btn--ghost btn--sm" onClick={stop} title="Close the prompter window (Esc)">
+            End session
+          </button>
         </header>
 
         {!connected && (
@@ -141,98 +147,145 @@ export function Remote({
                 'Open it again whenever you’re ready.'
               ) : placed ? (
                 <>
-                  Teli opened the prompter on <b>{placed}</b>. Click <b>Fill this screen</b> on it.
+                  The prompter window opened on <b>{placed}</b>. Click <b>Fill this screen</b> on it.
                 </>
               ) : (
                 <>
-                  A prompter window should have opened. Drag it onto your Elgato Prompter (it shows up as a
-                  second monitor), then click <b>Fill this screen</b>.
+                  Drag the new window onto your Elgato Prompter (it appears as a second monitor), then click{' '}
+                  <b>Fill this screen</b>.
                 </>
               )}
             </p>
-            <p className="remote__small">
-              Nothing opened? Your browser may have blocked the pop-up. Allow pop-ups for this site, then try again.
-            </p>
-            <button className="btn btn--mint" onClick={onReopen}>
-              <Icon name="expand" size={16} /> Open prompter window
+            <p className="remote__small">No window? Allow pop-ups for this site and try again.</p>
+            <button className="btn btn--sm" onClick={onReopen}>
+              <Icon name="screen" size={15} /> Open prompter window
             </button>
           </div>
         )}
 
-        <div className="remote__preview" ref={previewRef} aria-hidden="true">
-          <div className="remote__preview-text">{script.body}</div>
-        </div>
+        {isCards ? (
+          <div className="remote__cards">
+            <div className="remote__now">
+              <span className="remote__label">On screen</span>
+              <h3>{current?.title || (current ? `Card ${ci + 1}` : 'No cards')}</h3>
+              {current && current.bullets.length > 0 && (
+                <ul>
+                  {current.bullets.map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="remote__upnext">
+              <span className="remote__label">Next</span>
+              <p>{upNext ? upNext.title || `Card ${ci + 2}` : 'Last card'}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="remote__preview" ref={previewRef} aria-hidden="true">
+            <div className="remote__preview-text">{script.body}</div>
+          </div>
+        )}
 
         <div className="remote__scrub" onPointerDown={seek} role="slider" aria-label="Position" aria-valuenow={Math.round((status?.progress ?? 0) * 100)}>
           <div className="remote__scrub-fill" style={{ transform: `scaleX(${status?.progress ?? 0})` }} />
         </div>
         <div className="remote__time">
-          <span>{Math.round((status?.progress ?? 0) * 100)}% through</span>
-          <span>{status ? `${formatClock(status.secondsLeft)} left` : '–'}</span>
+          <span>{isCards ? `${connected ? ci + 1 : 0} / ${cards.length} cards` : `${Math.round((status?.progress ?? 0) * 100)}%`}</span>
+          <span>{!isCards && status ? `${formatClock(status.secondsLeft)} left` : ''}</span>
         </div>
 
         <div className="remote__controls">
-          <div className="dial">
-            <button className="icon-btn icon-btn--lg" onClick={() => send({ type: 'speed', delta: -1 })} aria-label="Slower" disabled={!connected}>
-              <Icon name="minus" />
+          {isCards ? (
+            <>
+              <button className="btn btn--ghost remote__big" onClick={() => send({ type: 'card', delta: -1 })} disabled={!connected || ci === 0}>
+                <Icon name="back" size={18} /> Previous
+              </button>
+              <button className="btn remote__big" onClick={() => send({ type: 'card', delta: 1 })} disabled={!connected || ci >= cards.length - 1}>
+                Next
+                <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
+                  <Icon name="back" size={18} />
+                </span>
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="stepper-row">
+                <span className="stepper-row__label">Speed</span>
+                <button className="icon-btn icon-btn--box" onClick={() => send({ type: 'speed', delta: -1 })} aria-label="Slower" disabled={!connected}>
+                  <Icon name="minus" size={16} />
+                </button>
+                <b>{s?.speed ?? '–'}</b>
+                <button className="icon-btn icon-btn--box" onClick={() => send({ type: 'speed', delta: 1 })} aria-label="Faster" disabled={!connected}>
+                  <Icon name="plus" size={16} />
+                </button>
+              </div>
+              <button
+                className="btn remote__play"
+                onClick={() => send({ type: 'toggle' })}
+                disabled={!connected}
+                aria-label={status?.playing ? 'Pause' : 'Play'}
+              >
+                <Icon name={status?.playing ? 'pause' : 'play'} size={18} />
+                {status?.playing ? 'Pause' : 'Play'}
+              </button>
+            </>
+          )}
+          <div className="stepper-row">
+            <span className="stepper-row__label">Text</span>
+            <button className="icon-btn icon-btn--box" onClick={() => send({ type: 'size', delta: -1 })} aria-label="Smaller text" disabled={!connected}>
+              <Icon name="minus" size={16} />
             </button>
-            <div className="dial__read">
-              <span className="dial__emoji">{label?.emoji ?? '🛶'}</span>
-              <b>{label?.name ?? 'Speed'}</b>
-              <small>speed {s?.speed ?? '–'}</small>
-            </div>
-            <button className="icon-btn icon-btn--lg" onClick={() => send({ type: 'speed', delta: 1 })} aria-label="Faster" disabled={!connected}>
-              <Icon name="plus" />
-            </button>
-          </div>
-
-          <button
-            className={`play-btn play-btn--round ${status?.playing ? 'is-on' : ''}`}
-            onClick={() => send({ type: 'toggle' })}
-            disabled={!connected}
-            aria-label={status?.playing ? 'Pause' : 'Play'}
-          >
-            <Icon name={status?.playing ? 'pause' : 'play'} size={34} />
-          </button>
-
-          <div className="dial">
-            <button className="icon-btn icon-btn--lg" onClick={() => send({ type: 'size', delta: -1 })} aria-label="Smaller text" disabled={!connected}>
-              <span className="aa aa--sm">A</span>
-            </button>
-            <div className="dial__read">
-              <span className="dial__emoji">🔤</span>
-              <b>{s?.fontSize ?? '–'}px</b>
-              <small>text size</small>
-            </div>
-            <button className="icon-btn icon-btn--lg" onClick={() => send({ type: 'size', delta: 1 })} aria-label="Bigger text" disabled={!connected}>
-              <span className="aa aa--lg">A</span>
+            <b>{isCards ? `${Math.round((s?.cardScale ?? 1) * 100)}%` : `${s?.fontSize ?? '–'}`}</b>
+            <button className="icon-btn icon-btn--box" onClick={() => send({ type: 'size', delta: 1 })} aria-label="Bigger text" disabled={!connected}>
+              <Icon name="plus" size={16} />
             </button>
           </div>
         </div>
 
         <div className="remote__tools">
-          <button className="chip-btn" onClick={() => send({ type: 'nudge', lines: -3 })} disabled={!connected}>
-            ⏪ Back a bit
-          </button>
-          <button className="chip-btn" onClick={() => send({ type: 'restart' })} disabled={!connected}>
-            ⏮ From the top
-          </button>
+          {!isCards && (
+            <>
+              <button className="chip-btn" onClick={() => send({ type: 'nudge', lines: -3 })} disabled={!connected}>
+                Back a bit
+              </button>
+              <button className="chip-btn" onClick={() => send({ type: 'restart' })} disabled={!connected}>
+                From the top
+              </button>
+            </>
+          )}
+          {isCards && (
+            <button className="chip-btn" onClick={() => send({ type: 'goto', index: 0 })} disabled={!connected}>
+              First card
+            </button>
+          )}
           <button
             className={`chip-btn ${s?.mirror ? 'is-on' : ''}`}
             onClick={() => s && send({ type: 'settings', patch: { mirror: !s.mirror } })}
             disabled={!connected}
-            title="The Elgato Prompter flips the image for you, so leave this off for it"
+            title="The Elgato Prompter flips the image itself, so leave this off for it"
           >
-            🪞 Mirror {s?.mirror ? 'on' : 'off'}
+            Mirror: {s?.mirror ? 'on' : 'off'}
           </button>
-          <button className="chip-btn" onClick={() => s && send({ type: 'settings', patch: { guide: !s.guide } })} disabled={!connected}>
-            📏 Reading line {s?.guide ? 'on' : 'off'}
+          <button
+            className="chip-btn"
+            onClick={() => s && send({ type: 'settings', patch: { theme: s.theme === 'night' ? 'paper' : 'night' } })}
+            disabled={!connected}
+          >
+            Background: {s?.theme === 'paper' ? 'white' : 'black'}
           </button>
         </div>
 
         <p className="remote__keys">
-          Your keyboard works from here too: <b>Space</b> play · <b>↑↓</b> speed · <b>+/−</b> size · <b>←→</b> jump ·{' '}
-          <b>Esc</b> stop
+          {isCards ? (
+            <>
+              Keyboard: <b>← →</b> or <b>Space</b> change card · <b>1–9</b> jump · <b>+ −</b> text size · <b>Esc</b> end
+            </>
+          ) : (
+            <>
+              Keyboard: <b>Space</b> play · <b>↑ ↓</b> speed · <b>+ −</b> size · <b>← →</b> jump · <b>Esc</b> end
+            </>
+          )}
         </p>
       </div>
     </div>

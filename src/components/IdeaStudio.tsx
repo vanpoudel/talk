@@ -3,7 +3,6 @@ import type { Script } from '../db'
 import { type Idea, type Progress, type StudioPrefs, StudioError, fetchIdeas, loadPrefs, savePrefs, toolLabel } from '../ideas'
 import { countWords, readTime } from '../speed'
 import { Icon } from './Icon'
-import { Teli } from './Teli'
 
 type Phase = 'setup' | 'running' | 'done' | 'error'
 
@@ -12,13 +11,6 @@ interface Step {
   label: string
   done: boolean
 }
-
-const WAIT_LINES = [
-  'Teli is scrolling through what’s hot so you don’t have to.',
-  'Comparing views to each channel’s usual numbers…',
-  'Looking for the hook behind the hype.',
-  'Turning the best angles into words you can say.',
-]
 
 export function IdeaStudio(props: {
   recentTitles: string[]
@@ -32,7 +24,6 @@ export function IdeaStudio(props: {
   const [steps, setSteps] = useState<Step[]>([])
   const [error, setError] = useState<StudioError | null>(null)
   const [saved, setSaved] = useState<{ idea: Idea; script: Script }[]>([])
-  const [waitLine, setWaitLine] = useState(0)
   const [elapsed, setElapsed] = useState(0)
   const abort = useRef<AbortController | null>(null)
   const stepId = useRef(0)
@@ -48,11 +39,7 @@ export function IdeaStudio(props: {
     if (phase !== 'running') return
     const t0 = Date.now()
     const a = window.setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000)
-    const b = window.setInterval(() => setWaitLine((i) => (i + 1) % WAIT_LINES.length), 4200)
-    return () => {
-      window.clearInterval(a)
-      window.clearInterval(b)
-    }
+    return () => window.clearInterval(a)
   }, [phase])
 
   useEffect(() => {
@@ -104,10 +91,12 @@ export function IdeaStudio(props: {
     <div className="studio-backdrop" onMouseDown={(e) => e.target === e.currentTarget && phase !== 'running' && props.onClose()}>
       <div className="studio" role="dialog" aria-modal="true" aria-label="Today's ideas">
         <header className="studio__head">
-          <div className="studio__badge">✨</div>
+          <div className="studio__badge">
+            <Icon name="spark" size={18} />
+          </div>
           <div className="studio__titles">
             <h2>Today’s ideas</h2>
-            <p>Teli checks what’s going viral on YouTube, then writes fresh scripts for you.</p>
+            <p>Finds what’s performing on YouTube right now and writes original scripts from it.</p>
           </div>
           {phase !== 'running' && (
             <button className="icon-btn" onClick={props.onClose} aria-label="Close">
@@ -135,10 +124,10 @@ export function IdeaStudio(props: {
                 <span className="field__label">Format</span>
                 <div className="seg seg--light">
                   <button className={prefs.format === 'short' ? 'is-on' : ''} onClick={() => set({ format: 'short' })}>
-                    📱 Short · 30–60s
+                    Short · 30–60 s
                   </button>
                   <button className={prefs.format === 'long' ? 'is-on' : ''} onClick={() => set({ format: 'long' })}>
-                    🎥 Long · 5–8 min
+                    Long · 5–8 min
                   </button>
                 </div>
               </div>
@@ -178,7 +167,7 @@ export function IdeaStudio(props: {
                   autoComplete="current-password"
                   value={prefs.passcode}
                   onChange={(e) => set({ passcode: e.target.value })}
-                  placeholder="The passcode Claude gave you"
+                  placeholder="Your Tele24 passcode"
                 />
               </label>
             )}
@@ -186,7 +175,7 @@ export function IdeaStudio(props: {
             <div className="studio__foot">
               <span className="studio__note">Uses your vidIQ credits and Claude API.</span>
               <button className="play-btn studio__go" onClick={run}>
-                ✨ <span>{phase === 'error' ? 'Try again' : 'Find today’s ideas'}</span>
+                <span>{phase === 'error' ? 'Try again' : 'Find ideas'}</span>
               </button>
             </div>
             {!needsPasscode && (
@@ -199,10 +188,6 @@ export function IdeaStudio(props: {
 
         {phase === 'running' && (
           <div className="studio__body studio__running">
-            <div className="studio__teli">
-              <Teli size={96} mood="wow" />
-              <p className="studio__wait">{WAIT_LINES[waitLine]}</p>
-            </div>
             <ol className="steps">
               {steps.map((s) => (
                 <li key={s.id} className={s.done ? 'is-done' : 'is-live'}>
@@ -225,7 +210,7 @@ export function IdeaStudio(props: {
         {phase === 'done' && (
           <div className="studio__body">
             <p className="studio__saved">
-              🌟 Saved {saved.length} script{saved.length === 1 ? '' : 's'} to your <b>Daily ideas</b> folder.
+              Saved {saved.length} script{saved.length === 1 ? '' : 's'} to your <b>Daily ideas</b> folder.
             </p>
             <ul className="idea-list">
               {saved.map(({ idea, script }) => {

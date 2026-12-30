@@ -1,27 +1,5 @@
-import type { Mood } from './components/Teli'
-
 export const SPEED_MIN = 1
 export const SPEED_MAX = 12
-
-export interface SpeedLabel {
-  name: string
-  emoji: string
-  mood: Mood
-}
-
-const LABELS: SpeedLabel[] = [
-  { name: 'Snail', emoji: '🐌', mood: 'sleepy' },
-  { name: 'Stroll', emoji: '🚶', mood: 'calm' },
-  { name: 'Cruise', emoji: '🛶', mood: 'calm' },
-  { name: 'Breeze', emoji: '🍃', mood: 'happy' },
-  { name: 'Zoom', emoji: '🛼', mood: 'happy' },
-  { name: 'Rocket', emoji: '🚀', mood: 'wow' },
-]
-
-export function speedLabel(speed: number): SpeedLabel {
-  const i = Math.min(LABELS.length - 1, Math.floor((speed - 1) / 2))
-  return LABELS[i]
-}
 
 /** Scroll rate in px per second. Scales with font size so lines-per-second stays steady. */
 export function pxPerSecond(speed: number, fontSize: number) {

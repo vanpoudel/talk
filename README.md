@@ -1,11 +1,12 @@
 # Tele24
 
-A calm, playful teleprompter. Save scripts in colourful folders, press **Roll it**, and read along while Teli, the little mint mascot, keeps you company.
+A clean, black-and-white teleprompter. Save scripts in folders and read them word for word, or record freestyle from **cue cards**: one card per subtopic, each with a title and a few bullet points.
 
 ## What it does
 
-- **Folders and scripts:** make folders (each with its own colour and sticker), paste or type scripts, search them, and move them between folders. Everything autosaves.
-- **Prompter:** smooth scrolling with speeds from 🐌 Snail to 🚀 Rocket, text sizes from 24 to 160px, an adjustable reading line, line spacing, text width, a 3‑2‑1 countdown, four calm themes (Mint, Lagoon, Night, Paper), and mirror or upside-down modes for glass rigs.
+- **Folders and scripts:** make folders, paste or type scripts, search them, and move them between folders. Everything autosaves.
+- **Prompter:** smooth scrolling with speed 1–12, text sizes from 24 to 160px, an adjustable reading line, line spacing, text width, a countdown, black or white background, and mirror or upside-down modes for glass rigs.
+- **Cue cards:** build 5–6 cards, each with a title and bullet points, then press **Present**. One card fills the screen at a time; move with ←/→, Space, Page Up/Down (presentation clickers), the mouse wheel, a click on either half of the screen, or a swipe. Number keys jump to a card, + and − resize the text, and a recording clock runs in the corner.
 - **Elgato Prompter / second screen:** press **On my Prompter**. The script opens in its own window on the second screen (placed automatically in Chrome and Edge when you allow window management). Click **Fill this screen** on it, then run everything from the remote on your main screen. Mirror stays off, because the Elgato Prompter's glass flips the image for you.
 - **Controls:** tap the text or press Space to play or pause. ↑↓ change speed, + and − change size, ←→ jump, M mirrors, R goes back to the top, Esc exits. Most Bluetooth presentation remotes work too.
 - **Works offline** and can be installed to your home screen. The screen stays awake while you read.
