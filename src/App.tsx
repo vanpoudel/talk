@@ -208,7 +208,9 @@ function Library() {
   useEffect(() => {
     if (!loaded) return
     syncNow({ quiet: true })
-    const fn = () => document.visibilityState === 'visible' && syncNow({ quiet: true })
+    const fn = () => {
+      if (document.visibilityState === 'visible') syncNow({ quiet: true })
+    }
     document.addEventListener('visibilitychange', fn)
     return () => document.removeEventListener('visibilitychange', fn)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -288,12 +290,13 @@ function Library() {
     await putScript(next)
   }
 
-  async function addVideo(title: string) {
+  async function addVideos(titles: string[]) {
     const now = Date.now()
-    const s: Script = { id: uid(), title, body: serializeDrafts(STARTER_CARDS), mode: 'cards', status: 'idea', folderId: null, createdAt: now, updatedAt: now }
-    await putScript(s)
+    for (let i = 0; i < titles.length; i++) {
+      await putScript({ id: uid(), title: titles[i], body: '', mode: 'cards', status: 'idea', folderId: null, createdAt: now + i, updatedAt: now + i })
+    }
     await refresh()
-    flash(`Added “${title}”`)
+    flash(titles.length === 1 ? `Added “${titles[0]}”` : `Added ${titles.length} videos`)
   }
 
   useEffect(() => {
@@ -518,7 +521,8 @@ function Library() {
             folders={folders}
             narrow={narrow}
             onShowFolders={() => setPane('folders')}
-            onAdd={addVideo}
+            onAdd={addVideos}
+            onDelete={removeScript}
             onPatch={patchScript}
             onOpen={(sc) => {
               setFilter({ kind: 'all' })
@@ -921,6 +925,12 @@ function CardEditor({ body, onChange }: { body: string; onChange: (body: string)
   })
   const focusNext = useRef<number | null>(null)
   const listRef = useRef<HTMLOListElement>(null)
+
+  useEffect(() => {
+    if (!body.trim()) onChange(serializeDrafts(cards))
+    // only when an empty deck is first opened
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const commit = (next: CardDraft[]) => {
     setCards(next)
