@@ -7,7 +7,8 @@
   "name": "tele24",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
+  "workers_dev": false,
+  "preview_urls": false,
   "routes": [{ "pattern": "talk.vyddy.com", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
