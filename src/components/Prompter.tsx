@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type PrompterSettings, type PrompterTheme, type Script, loadSettings, saveSettings } from '../db'
-import { SPEED_MAX, SPEED_MIN, formatClock, pxPerSecond, speedLabel } from '../speed'
+import { SPEED_MAX, SPEED_MIN, formatClock, pxPerSecond } from '../speed'
 import { Icon } from './Icon'
-import { Teli } from './Teli'
 import { type Command, type Message, channel } from '../link'
 
 const FONT_MIN = 24
@@ -10,13 +9,10 @@ const FONT_MAX = 160
 const FONT_STEP = 6
 
 const THEMES: { id: PrompterTheme; name: string }[] = [
-  { id: 'mint', name: 'Mint' },
-  { id: 'lagoon', name: 'Lagoon' },
-  { id: 'night', name: 'Night' },
-  { id: 'paper', name: 'Paper' },
+  { id: 'night', name: 'Black' },
+  { id: 'paper', name: 'White' },
 ]
 
-const WRAP_LINES = ['That’s a wrap!', 'Nailed it.', 'Beautifully said.', 'And… cut!']
 
 interface Props {
   script: Script
@@ -32,9 +28,7 @@ export function Prompter({ script, onExit, linked = false }: Props) {
   const [ended, setEnded] = useState(false)
   const [chrome, setChrome] = useState(true) // controls visible
   const [panel, setPanel] = useState(false) // settings panel open
-  const [look, setLook] = useState(0)
   const [bump, setBump] = useState<string | null>(null) // little HUD bubble when speed/size changes
-  const [wrapLine] = useState(() => WRAP_LINES[Math.floor(Math.random() * WRAP_LINES.length)])
 
   const stageRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
@@ -89,7 +83,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
     if (!playing) return
     let raf = 0
     let last = performance.now()
-    let lookTick = 0
     const tick = (t: number) => {
       const el = stageRef.current
       if (!el) return
@@ -108,10 +101,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
       }
       el.scrollTop = pos.current
       paint()
-      if (t - lookTick > 400) {
-        lookTick = t
-        setLook(max > 0 ? pos.current / max : 0)
-      }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -180,7 +169,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
     setEnded(false)
     pos.current = 0
     if (el) el.scrollTo({ top: 0, behavior: 'smooth' })
-    setLook(0)
     if (autoplay) window.setTimeout(start, 350)
   }
 
@@ -197,8 +185,7 @@ export function Prompter({ script, onExit, linked = false }: Props) {
     (d: number) => {
       const next = Math.max(SPEED_MIN, Math.min(SPEED_MAX, settingsRef.current.speed + d))
       update({ speed: next })
-      const l = speedLabel(next)
-      say(`${l.emoji} ${l.name} · ${next}`)
+      say(`Speed ${next}`)
     },
     [update, say],
   )
@@ -208,7 +195,7 @@ export function Prompter({ script, onExit, linked = false }: Props) {
       captureRatio()
       const next = Math.max(FONT_MIN, Math.min(FONT_MAX, settingsRef.current.fontSize + d * FONT_STEP))
       update({ fontSize: next })
-      say(`Aa ${next}px`)
+      say(`Text ${next}px`)
     },
     [update, say],
   )
@@ -445,8 +432,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
     if (linked) sendStatus.current()
   }, [linked, playing, ended, count, settings])
 
-  const label = speedLabel(settings.speed)
-  const mood = ended ? 'wrap' : playing ? label.mood : 'calm'
   const flip = `scale(${settings.mirror ? -1 : 1}, ${settings.flipVertical ? -1 : 1})`
 
   return (
@@ -496,12 +481,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
       <div className="prompter__fade prompter__fade--top" />
       <div className="prompter__fade prompter__fade--bottom" />
 
-      {settings.mascot && (
-        <div className={`prompter__teli ${playing ? 'is-reading' : ''}`}>
-          <Teli size={66} mood={mood} look={look} title="Teli" />
-          {!playing && !ended && count === null && <span className="teli-bubble">{linked ? 'Waiting for your cue' : 'Tap to roll'}</span>}
-        </div>
-      )}
 
       {bump && <div className="bump">{bump}</div>}
 
@@ -518,24 +497,22 @@ export function Prompter({ script, onExit, linked = false }: Props) {
       {count !== null && (
         <div className="countdown" aria-live="assertive">
           <div key={count} className={`countdown__num ${count === 0 ? 'is-action' : ''}`}>
-            {count === 0 ? 'Action!' : count}
+            {count === 0 ? 'Go' : count}
           </div>
         </div>
       )}
 
       {ended && (
         <div className="wrap">
-          <Confetti />
           <div className="wrap__card">
-            <Teli size={110} mood="wrap" />
-            <h2>{wrapLine}</h2>
-            <p>You made it to the end of “{script.title || 'Untitled script'}”.</p>
+            <h2>End of script</h2>
+            <p>{script.title || 'Untitled script'}</p>
             <div className="wrap__actions">
               <button className="btn btn--ghost" onClick={exit}>
-                <Icon name="back" size={16} /> Scripts
+                <Icon name="back" size={16} /> Library
               </button>
               <button className="btn btn--mint" onClick={() => restart(true)}>
-                <Icon name="restart" size={16} /> One more take
+                <Icon name="restart" size={16} /> Start again
               </button>
             </div>
           </div>
@@ -558,10 +535,9 @@ export function Prompter({ script, onExit, linked = false }: Props) {
             <Icon name="minus" />
           </button>
           <div className="dock__readout">
-            <span className="dock__emoji">{label.emoji}</span>
             <span className="dock__value">
-              <b>{label.name}</b>
-              <small>speed {settings.speed}</small>
+              <b>{settings.speed}</b>
+              <small>Speed</small>
             </span>
           </div>
           <button className="p-btn" onClick={() => changeSpeed(1)} aria-label="Faster" title="Faster (↑)">
@@ -585,7 +561,7 @@ export function Prompter({ script, onExit, linked = false }: Props) {
           <div className="dock__readout">
             <span className="dock__value">
               <b>{settings.fontSize}</b>
-              <small>text size</small>
+              <small>Text size</small>
             </span>
           </div>
           <button className="p-btn" onClick={() => changeSize(1)} aria-label="Bigger text" title="Bigger (+)">
@@ -625,7 +601,7 @@ export function Prompter({ script, onExit, linked = false }: Props) {
       {panel && (
         <div className="p-panel" onPointerDown={(e) => e.stopPropagation()}>
           <div className="p-panel__head">
-            <h3>Make it yours</h3>
+            <h3>Display settings</h3>
             <button className="p-btn p-btn--sm" onClick={() => setPanel(false)} aria-label="Close settings">
               <Icon name="close" size={16} />
             </button>
@@ -710,7 +686,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
 
           <Toggle label="Reading line" on={settings.guide} onChange={(v) => update({ guide: v })} />
           <Toggle label="Flip upside down" on={settings.flipVertical} onChange={(v) => update({ flipVertical: v })} />
-          <Toggle label="Show Teli" on={settings.mascot} onChange={(v) => update({ mascot: v })} />
 
           <p className="p-panel__keys">
             <b>Keys:</b> Space play · ↑↓ speed · +/− size · ←→ jump · M mirror · R top · Esc back
@@ -755,34 +730,5 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
         <span />
       </span>
     </button>
-  )
-}
-
-function Confetti() {
-  const pieces = useRef(
-    Array.from({ length: 46 }, (_, i) => ({
-      left: Math.random() * 100,
-      delay: Math.random() * 0.6,
-      dur: 2.4 + Math.random() * 1.8,
-      rot: Math.random() * 360,
-      c: ['mint', 'peach', 'butter', 'sky', 'lilac', 'blush'][i % 6],
-      shape: i % 3,
-    })),
-  ).current
-  return (
-    <div className="confetti" aria-hidden="true">
-      {pieces.map((p, i) => (
-        <span
-          key={i}
-          className={`confetti__bit c-${p.c} s-${p.shape}`}
-          style={{
-            left: `${p.left}%`,
-            animationDelay: `${p.delay}s`,
-            animationDuration: `${p.dur}s`,
-            ['--r' as string]: `${p.rot}deg`,
-          }}
-        />
-      ))}
-    </div>
   )
 }

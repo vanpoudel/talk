@@ -13,6 +13,8 @@ export type Command =
   | { type: 'size'; delta: number }
   | { type: 'nudge'; lines: number }
   | { type: 'seek'; ratio: number }
+  | { type: 'card'; delta: number }
+  | { type: 'goto'; index: number }
   | { type: 'settings'; patch: Partial<PrompterSettings> }
   | { type: 'close' }
   | { type: 'hello' }
@@ -25,6 +27,8 @@ export interface Status {
   progress: number
   secondsLeft: number
   settings: PrompterSettings
+  /** Present in cue-card mode. */
+  card?: { index: number; total: number }
 }
 
 export type Message = { from: 'remote'; cmd: Command } | { from: 'display'; status: Status } | { from: 'display'; bye: true }

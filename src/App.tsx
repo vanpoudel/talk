@@ -3,8 +3,6 @@ import {
   type Folder,
   type FolderColor,
   type Script,
-  FOLDER_COLORS,
-  FOLDER_EMOJI,
   deleteFolder,
   deleteScript,
   exportBackup,
@@ -16,8 +14,9 @@ import {
   uid,
 } from './db'
 import { Icon } from './components/Icon'
-import { Teli } from './components/Teli'
 import { Prompter } from './components/Prompter'
+import { CardDeck } from './components/CardDeck'
+import { type CardDraft, STARTER_CARDS, cardStats, draftsFromBody, serializeDrafts } from './cards'
 import { Remote } from './components/Remote'
 import { IdeaStudio } from './components/IdeaStudio'
 import { type Idea, ideaNotes } from './ideas'
@@ -27,23 +26,30 @@ import { countWords, readTime } from './speed'
 type Filter = { kind: 'all' } | { kind: 'unfiled' } | { kind: 'folder'; id: string }
 type Pane = 'folders' | 'scripts' | 'editor'
 
-const SAMPLE = `Hey there, welcome to Tele24!
+const SAMPLE = `Welcome to Tele24.
 
-This is your first script. Press the big mint button and I'll start rolling, nice and slow.
+This is a word-for-word script. Press Roll it to start scrolling.
 
-Tap the screen, or press the space bar, to pause whenever you need a breather. Use the arrow keys to go faster or slower, and the plus and minus keys to make the words bigger or smaller.
+Press Space or tap the screen to pause. Use the up and down arrow keys to change the speed, and plus or minus to change the text size.
 
-Paste your own words over this text, pop it in a folder, and you're ready to film.
+Replace this text with your own script, or switch to Cue cards to record from bullet points instead.`
 
-Take a breath. You've got this.`
+const SAMPLE_CARDS = `# Hook
+- Most people read their scripts word for word
+- There is an easier way to sound natural
 
-const GREETINGS = [
-  'Ready when you are.',
-  'Deep breath. Lights, words, action.',
-  'Your words, rolling gently.',
-  'Say it like you mean it.',
-  'No rush. Teli will wait.',
-]
+# What cue cards are
+- One card per subtopic
+- A title and three or four bullet points
+- You talk freely around each point
+
+# How to move between cards
+- Arrow keys, Space or a presentation clicker
+- Mouse wheel or a swipe also works
+
+# Wrap up
+- Recap the one idea to remember
+- Tell viewers what to watch next`
 
 function useIsNarrow() {
   const q = '(max-width: 860px)'
@@ -79,12 +85,15 @@ function DisplayWindow({ scriptId }: { scriptId: string }) {
   if (!script)
     return (
       <div className="empty empty--display">
-        <Teli size={110} mood="wow" />
-        <p className="empty__title">Teli can’t find that script.</p>
+        <p className="empty__title">This script could not be found.</p>
         <p className="empty__body">Close this window and press “On my Prompter” again.</p>
       </div>
     )
-  return <Prompter script={script} linked onExit={() => window.close()} />
+  return script.mode === 'cards' ? (
+    <CardDeck script={script} linked onExit={() => window.close()} />
+  ) : (
+    <Prompter script={script} linked onExit={() => window.close()} />
+  )
 }
 
 function Library() {
@@ -102,7 +111,6 @@ function Library() {
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => void } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const narrow = useIsNarrow()
-  const greeting = useMemo(() => GREETINGS[Math.floor(Math.random() * GREETINGS.length)], [])
 
   const refresh = useCallback(async () => {
     const [f, s] = await Promise.all([listFolders(), listScripts()])
@@ -111,29 +119,38 @@ function Library() {
     return { f, s }
   }, [])
 
-  // First load: seed a friendly sample script if the library is empty.
+  // First load: add examples of both formats.
   useEffect(() => {
     ;(async () => {
-      const { s } = await refresh()
+      let { f, s } = await refresh()
+      const now = Date.now()
+      let firstId: string | null = s[0]?.id ?? null
       if (s.length === 0 && !localStorage.getItem('tele24.seeded')) {
-        const now = Date.now()
-        const folder: Folder = { id: uid(), name: 'Getting started', color: 'mint', emoji: '🌿', createdAt: now }
-        const script: Script = {
-          id: uid(),
-          title: 'Hello from Teli',
-          body: SAMPLE,
-          folderId: folder.id,
-          createdAt: now,
-          updatedAt: now,
-        }
+        const folder: Folder = { id: uid(), name: 'Getting started', color: 'mint', emoji: '', createdAt: now }
         await putFolder(folder)
+        const script: Script = { id: uid(), title: 'Welcome to Tele24', body: SAMPLE, folderId: folder.id, createdAt: now, updatedAt: now }
         await putScript(script)
+        f = [folder]
+        firstId = script.id
         localStorage.setItem('tele24.seeded', '1')
-        await refresh()
-        setSelectedId(script.id)
-      } else if (s[0]) {
-        setSelectedId(s[0].id)
       }
+      if (!localStorage.getItem('tele24.seededCards')) {
+        const home = f.find((x) => x.name === 'Getting started')
+        const cards: Script = {
+          id: uid(),
+          title: 'Example: cue cards',
+          body: SAMPLE_CARDS,
+          mode: 'cards',
+          folderId: home?.id ?? null,
+          createdAt: now + 1,
+          updatedAt: now + 1,
+        }
+        await putScript(cards)
+        localStorage.setItem('tele24.seededCards', '1')
+        firstId = cards.id
+      }
+      await refresh()
+      if (firstId) setSelectedId(firstId)
       setLoaded(true)
     })()
   }, [refresh])
@@ -164,12 +181,13 @@ function Library() {
         ? scripts.filter((s) => !s.folderId).length
         : scripts.filter((s) => s.folderId === f.id).length
 
-  async function newScript() {
+  async function newScript(mode: 'script' | 'cards' = 'script') {
     const now = Date.now()
     const s: Script = {
       id: uid(),
       title: '',
-      body: '',
+      body: mode === 'cards' ? serializeDrafts(STARTER_CARDS) : '',
+      mode,
       folderId: filter.kind === 'folder' ? filter.id : null,
       createdAt: now,
       updatedAt: now,
@@ -238,7 +256,7 @@ function Library() {
       setFilter({ kind: 'folder', id: f.id })
       if (narrow) setPane('scripts')
     }
-    flash(existing ? 'Folder updated' : `${f.emoji} ${f.name} is ready`)
+    flash(existing ? 'Folder renamed' : `Folder “${f.name}” created`)
   }
 
   function removeFolder(f: Folder) {
@@ -295,7 +313,7 @@ function Library() {
   async function saveIdeas(ideas: Idea[]): Promise<Script[]> {
     let folder = dailyFolder
     if (!folder) {
-      folder = { id: uid(), name: DAILY, color: 'butter', emoji: '🌟', createdAt: Date.now() }
+      folder = { id: uid(), name: DAILY, color: 'butter', emoji: '', createdAt: Date.now() }
       await putFolder(folder)
     }
     const now = Date.now()
@@ -339,15 +357,12 @@ function Library() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <Teli size={42} mood="happy" />
-          <div>
-            <div className="brand__name">Tele24</div>
-            <div className="brand__tag">{greeting}</div>
-          </div>
+          <span className="brand__mark" aria-hidden="true" />
+          <span className="brand__name">Tele24</span>
         </div>
         <div className="topbar__actions">
           <button className="btn btn--mint ideas-btn" onClick={() => setStudio(true)} title="Find viral video ideas and get fresh scripts">
-            <span aria-hidden="true">✨</span> <span>Today’s ideas</span>
+            <Icon name="spark" size={16} /> <span>Today’s ideas</span>
           </button>
           <button className="btn btn--ghost" onClick={() => fileInput.current?.click()} title="Import a backup file">
             <Icon name="upload" /> <span className="hide-sm">Import</span>
@@ -380,7 +395,7 @@ function Library() {
             </div>
             <nav className="folder-list">
               <FolderChip
-                emoji="📚"
+                emoji={<Icon name="stack" size={17} />}
                 color="sky"
                 label="All scripts"
                 count={countFor({ kind: 'all' })}
@@ -388,7 +403,7 @@ function Library() {
                 onClick={() => pick({ kind: 'all' })}
               />
               <FolderChip
-                emoji="📥"
+                emoji={<Icon name="inbox" size={17} />}
                 color="butter"
                 label="Unfiled"
                 count={countFor({ kind: 'unfiled' })}
@@ -399,7 +414,7 @@ function Library() {
               {folders.map((f) => (
                 <FolderChip
                   key={f.id}
-                  emoji={f.emoji}
+                  emoji={<Icon name="folder" size={17} />}
                   color={f.color}
                   label={f.name}
                   count={countFor({ kind: 'folder', id: f.id })}
@@ -424,9 +439,14 @@ function Library() {
                 </button>
               )}
               <h2 className="truncate">{filterLabel}</h2>
-              <button className="btn btn--mint btn--sm" onClick={newScript}>
-                <Icon name="plus" size={16} /> New script
-              </button>
+              <div className="new-btns">
+                <button className="btn btn--mint btn--sm" onClick={() => newScript('script')} title="New word-for-word script">
+                  <Icon name="plus" size={15} /> Script
+                </button>
+                <button className="btn btn--ghost btn--sm" onClick={() => newScript('cards')} title="New cue cards for freestyle recording">
+                  <Icon name="plus" size={15} /> Cards
+                </button>
+              </div>
             </div>
             <label className="search">
               <Icon name="search" size={16} />
@@ -443,11 +463,12 @@ function Library() {
               )}
             </label>
             <ul className="script-list">
-              {visible.map((s, i) => {
-                const f = s.folderId ? folderById.get(s.folderId) : undefined
+              {visible.map((s) => {
                 const words = countWords(s.body)
+                const isCards = s.mode === 'cards'
+                const cs = isCards ? cardStats(s.body) : null
                 return (
-                  <li key={s.id} style={{ ['--tilt' as string]: `${(i % 3) - 1}deg` }}>
+                  <li key={s.id}>
                     <button
                       className={`script-card ${s.id === selectedId ? 'is-active' : ''}`}
                       onClick={() => {
@@ -455,12 +476,21 @@ function Library() {
                         if (narrow) setPane('editor')
                       }}
                     >
-                      <span className={`script-card__tab c-${f?.color ?? 'none'}`}>{f?.emoji ?? '📄'}</span>
+                      <span className="script-card__tab">
+                        <Icon name={isCards ? 'cards' : 'text'} size={18} />
+                      </span>
                       <span className="script-card__main">
                         <span className="script-card__title">{s.title || 'Untitled script'}</span>
-                        <span className="script-card__snippet">{s.body.trim().slice(0, 90) || 'Nothing here yet'}</span>
+                        <span className="script-card__snippet">
+                          {(isCards
+                            ? draftsFromBody(s.body)
+                                .map((c) => c.title)
+                                .filter(Boolean)
+                                .join(' · ')
+                            : s.body.trim().slice(0, 90)) || 'Nothing here yet'}
+                        </span>
                         <span className="script-card__meta">
-                          {words} words · about {readTime(words)}
+                          {cs ? `Cue cards · ${cs.cards} cards · ${cs.points} points` : `${words} words · about ${readTime(words)}`}
                         </span>
                       </span>
                     </button>
@@ -470,15 +500,19 @@ function Library() {
             </ul>
             {loaded && visible.length === 0 && (
               <div className="empty">
-                <Teli size={84} mood={query ? 'wow' : 'sleepy'} />
-                <p className="empty__title">{query ? 'Nothing matches that.' : 'This spot is a little quiet.'}</p>
+                <p className="empty__title">{query ? 'No matches' : 'Nothing here yet'}</p>
                 <p className="empty__body">
-                  {query ? 'Try another word, or clear the search.' : 'Start a new script and paste your words in.'}
+                  {query ? 'Try another word, or clear the search.' : 'Create a script to read word for word, or cue cards to talk freely.'}
                 </p>
                 {!query && (
-                  <button className="btn btn--mint" onClick={newScript}>
-                    <Icon name="plus" size={16} /> New script
-                  </button>
+                  <div className="new-btns">
+                    <button className="btn btn--mint" onClick={() => newScript('script')}>
+                      <Icon name="plus" size={16} /> Script
+                    </button>
+                    <button className="btn btn--ghost" onClick={() => newScript('cards')}>
+                      <Icon name="plus" size={16} /> Cue cards
+                    </button>
+                  </div>
                 )}
               </div>
             )}
@@ -501,11 +535,16 @@ function Library() {
               />
             ) : (
               <div className="empty empty--editor">
-                <Teli size={110} mood="calm" />
-                <p className="empty__title">Pick a script, or start a fresh one.</p>
-                <button className="btn btn--mint" onClick={newScript}>
-                  <Icon name="plus" size={16} /> New script
-                </button>
+                <p className="empty__title">Select a script</p>
+                <p className="empty__body">Or create a new one.</p>
+                <div className="new-btns">
+                  <button className="btn btn--mint" onClick={() => newScript('script')}>
+                    <Icon name="plus" size={16} /> Script
+                  </button>
+                  <button className="btn btn--ghost" onClick={() => newScript('cards')}>
+                    <Icon name="plus" size={16} /> Cue cards
+                  </button>
+                </div>
               </div>
             )}
           </section>
@@ -544,7 +583,12 @@ function Library() {
 
       {toast && <div className="toast">{toast}</div>}
 
-      {playing && <Prompter script={playing} onExit={() => setPlaying(null)} />}
+      {playing &&
+        (playing.mode === 'cards' ? (
+          <CardDeck script={playing} onExit={() => setPlaying(null)} />
+        ) : (
+          <Prompter script={playing} onExit={() => setPlaying(null)} />
+        ))}
 
       {studio && (
         <IdeaStudio
@@ -579,7 +623,7 @@ function Library() {
 // ---------------------------------------------------------------------------
 
 function FolderChip(props: {
-  emoji: string
+  emoji: React.ReactNode
   color: FolderColor | 'none'
   label: string
   count: number
@@ -614,11 +658,14 @@ function Editor(props: {
   onSendToScreen: () => void
 }) {
   const { script: s } = props
+  const isCards = s.mode === 'cards'
   const words = countWords(s.body)
+  const cs = cardStats(s.body)
+  const ready = isCards ? cs.cards > 0 : words > 0
   const bodyRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    if (!s.body && !s.title) bodyRef.current?.focus()
+    if (!isCards && !s.body && !s.title) bodyRef.current?.focus()
     // only on mount of a new script
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -632,6 +679,12 @@ function Editor(props: {
     }
   }
 
+  function setMode(mode: 'script' | 'cards') {
+    if (mode === (s.mode ?? 'script')) return
+    if (mode === 'cards' && !s.body.trim()) props.onChange({ mode, body: serializeDrafts(STARTER_CARDS) }, true)
+    else props.onChange({ mode }, true)
+  }
+
   return (
     <div className="editor__inner">
       <div className="editor__bar">
@@ -640,21 +693,29 @@ function Editor(props: {
             <Icon name="back" />
           </button>
         )}
+        <div className="seg seg--mode" role="tablist" aria-label="Type">
+          <button role="tab" aria-selected={!isCards} className={!isCards ? 'is-on' : ''} onClick={() => setMode('script')}>
+            <Icon name="text" size={15} /> Script
+          </button>
+          <button role="tab" aria-selected={isCards} className={isCards ? 'is-on' : ''} onClick={() => setMode('cards')}>
+            <Icon name="cards" size={15} /> Cue cards
+          </button>
+        </div>
         <select
           className="select"
           value={s.folderId ?? ''}
           onChange={(e) => props.onChange({ folderId: e.target.value || null }, true)}
           aria-label="Folder"
         >
-          <option value="">📥 Unfiled</option>
+          <option value="">Unfiled</option>
           {props.folders.map((f) => (
             <option key={f.id} value={f.id}>
-              {f.emoji} {f.name}
+              {f.name}
             </option>
           ))}
         </select>
         <div className="spacer" />
-        <button className="icon-btn" onClick={props.onDelete} aria-label="Delete script" title="Delete script">
+        <button className="icon-btn" onClick={props.onDelete} aria-label="Delete" title="Delete">
           <Icon name="trash" />
         </button>
       </div>
@@ -662,62 +723,163 @@ function Editor(props: {
       <input
         className="editor__title"
         value={s.title}
-        placeholder="Name your script"
+        placeholder={isCards ? 'Video idea' : 'Name your script'}
         onChange={(e) => props.onChange({ title: e.target.value })}
-        aria-label="Script title"
+        aria-label="Title"
       />
 
-      <div className="editor__paper">
-        <textarea
-          ref={bodyRef}
-          className="editor__body"
-          value={s.body}
-          placeholder="Paste or type your script here. Teli will scroll it for you."
-          onChange={(e) => props.onChange({ body: e.target.value })}
-          aria-label="Script text"
-        />
-        {!s.body && (
-          <button className="paste-pill" onClick={pasteFromClipboard}>
-            📋 Paste from clipboard
-          </button>
-        )}
-      </div>
+      {isCards ? (
+        <CardEditor key={s.id} body={s.body} onChange={(body) => props.onChange({ body })} />
+      ) : (
+        <div className="editor__paper">
+          <textarea
+            ref={bodyRef}
+            className="editor__body"
+            value={s.body}
+            placeholder="Paste or type your script here."
+            onChange={(e) => props.onChange({ body: e.target.value })}
+            aria-label="Script text"
+          />
+          {!s.body && (
+            <button className="paste-pill" onClick={pasteFromClipboard}>
+              Paste from clipboard
+            </button>
+          )}
+        </div>
+      )}
 
       {s.notes && (
         <details className="notes">
-          <summary>🔎 Research notes</summary>
+          <summary>Research notes</summary>
           <pre className="notes__body">{s.notes}</pre>
         </details>
       )}
 
       <div className="editor__foot">
         <div className="stats">
-          <span className="stat">
-            <b>{words}</b> words
-          </span>
-          <span className="stat">
-            <b>~{readTime(words)}</b> to read
-          </span>
+          {isCards ? (
+            <>
+              <span className="stat">
+                <b>{cs.cards}</b> cards
+              </span>
+              <span className="stat">
+                <b>{cs.points}</b> points
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="stat">
+                <b>{words}</b> words
+              </span>
+              <span className="stat">
+                <b>~{readTime(words)}</b> to read
+              </span>
+            </>
+          )}
         </div>
         <div className="foot-actions">
           <button
             className="btn btn--ghost screen-btn"
             onClick={props.onSendToScreen}
-            disabled={!words}
-            title="Show the script on a second screen, such as an Elgato Prompter, and control it from here"
+            disabled={!ready}
+            title="Show it on a second screen, such as an Elgato Prompter, and control it from here"
           >
-            <span className="screen-btn__icon">🖥️</span>
+            <Icon name="screen" size={20} />
             <span className="screen-btn__text">
               <b>On my Prompter</b>
               <small>Second screen</small>
             </span>
           </button>
-          <button className="play-btn" onClick={props.onPlay} disabled={!words}>
-            <Icon name="play" size={22} />
-            <span>Roll it</span>
+          <button className="play-btn" onClick={props.onPlay} disabled={!ready}>
+            <Icon name={isCards ? 'cards' : 'play'} size={20} />
+            <span>{isCards ? 'Present' : 'Roll it'}</span>
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Builds cue cards: a title and bullet points (one per line) for each card. */
+function CardEditor({ body, onChange }: { body: string; onChange: (body: string) => void }) {
+  const [cards, setCards] = useState<CardDraft[]>(() => {
+    const d = draftsFromBody(body)
+    return d.length ? d : STARTER_CARDS.map((c) => ({ ...c }))
+  })
+  const focusNext = useRef<number | null>(null)
+  const listRef = useRef<HTMLOListElement>(null)
+
+  const commit = (next: CardDraft[]) => {
+    setCards(next)
+    onChange(serializeDrafts(next))
+  }
+  const edit = (i: number, patch: Partial<CardDraft>) => commit(cards.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+  const move = (i: number, d: number) => {
+    const j = i + d
+    if (j < 0 || j >= cards.length) return
+    const next = [...cards]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    commit(next)
+  }
+  const remove = (i: number) => commit(cards.filter((_, j) => j !== i))
+  const add = () => {
+    focusNext.current = cards.length
+    commit([...cards, { title: '', text: '' }])
+  }
+
+  useEffect(() => {
+    if (focusNext.current === null) return
+    const el = listRef.current?.querySelectorAll<HTMLInputElement>('.card-edit__title')[focusNext.current]
+    el?.focus()
+    focusNext.current = null
+  }, [cards.length])
+
+  return (
+    <div className="card-editor">
+      <ol className="card-editor__list" ref={listRef}>
+        {cards.map((c, i) => (
+          <li key={i} className="card-edit">
+            <div className="card-edit__head">
+              <span className="card-edit__num">{String(i + 1).padStart(2, '0')}</span>
+              <input
+                className="card-edit__title"
+                value={c.title}
+                placeholder="Card title, e.g. the subtopic"
+                onChange={(e) => edit(i, { title: e.target.value })}
+                aria-label={`Card ${i + 1} title`}
+              />
+              <div className="card-edit__tools">
+                <button className="icon-btn icon-btn--sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move card up" title="Move up">
+                  <Icon name="up" size={15} />
+                </button>
+                <button
+                  className="icon-btn icon-btn--sm"
+                  onClick={() => move(i, 1)}
+                  disabled={i === cards.length - 1}
+                  aria-label="Move card down"
+                  title="Move down"
+                >
+                  <Icon name="down" size={15} />
+                </button>
+                <button className="icon-btn icon-btn--sm" onClick={() => remove(i)} aria-label="Delete card" title="Delete card">
+                  <Icon name="close" size={15} />
+                </button>
+              </div>
+            </div>
+            <textarea
+              className="card-edit__bullets"
+              value={c.text}
+              rows={Math.max(1, c.text.split('\n').length)}
+              placeholder="Add points, one per line"
+              onChange={(e) => edit(i, { text: e.target.value })}
+              aria-label={`Card ${i + 1} points`}
+            />
+          </li>
+        ))}
+      </ol>
+      <button className="card-editor__add" onClick={add}>
+        <Icon name="plus" size={16} /> Add card
+      </button>
     </div>
   )
 }
@@ -744,10 +906,8 @@ function FolderDialog(props: {
   onDelete: (f: Folder) => void
 }) {
   const [name, setName] = useState(props.folder?.name ?? '')
-  const [color, setColor] = useState<FolderColor>(
-    props.folder?.color ?? FOLDER_COLORS[Math.floor(Math.random() * FOLDER_COLORS.length)],
-  )
-  const [emoji, setEmoji] = useState(props.folder?.emoji ?? FOLDER_EMOJI[Math.floor(Math.random() * FOLDER_EMOJI.length)])
+  const color: FolderColor = props.folder?.color ?? 'mint'
+  const emoji = props.folder?.emoji ?? ''
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -757,46 +917,16 @@ function FolderDialog(props: {
   return (
     <Modal onClose={props.onClose}>
       <form onSubmit={submit}>
-        <div className="folder-preview">
-          <span className={`folder-preview__badge c-${color}`}>{emoji}</span>
-          <h3 className="modal__title">{props.folder ? 'Edit folder' : 'A new folder'}</h3>
-        </div>
+        <h3 className="modal__title modal__title--form">{props.folder ? 'Rename folder' : 'New folder'}</h3>
         <input
           className="input"
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. YouTube intros"
+          placeholder="Folder name"
           aria-label="Folder name"
           maxLength={40}
         />
-        <div className="picker-label">Colour</div>
-        <div className="swatches">
-          {FOLDER_COLORS.map((c) => (
-            <button
-              type="button"
-              key={c}
-              className={`swatch c-${c} ${c === color ? 'is-on' : ''}`}
-              onClick={() => setColor(c)}
-              aria-label={c}
-              aria-pressed={c === color}
-            />
-          ))}
-        </div>
-        <div className="picker-label">Sticker</div>
-        <div className="emojis">
-          {FOLDER_EMOJI.map((em) => (
-            <button
-              type="button"
-              key={em}
-              className={`emoji ${em === emoji ? 'is-on' : ''}`}
-              onClick={() => setEmoji(em)}
-              aria-pressed={em === emoji}
-            >
-              {em}
-            </button>
-          ))}
-        </div>
         <div className="modal__actions">
           {props.folder && (
             <button type="button" className="btn btn--ghost btn--danger-text" onClick={() => props.onDelete(props.folder!)}>

@@ -22,6 +22,8 @@ export interface Script {
   updatedAt: number
   /** Research notes (sources, why it's trending). Shown in the editor, never on the prompter. */
   notes?: string
+  /** 'cards' = cue cards (a title and bullet points per card) for freestyle recording. */
+  mode?: 'script' | 'cards'
 }
 
 export interface Backup {
@@ -147,9 +149,11 @@ export interface PrompterSettings {
   align: 'left' | 'center'
   theme: PrompterTheme
   mascot: boolean
+  /** Text scale for cue cards (1 = default). */
+  cardScale: number
 }
 
-export type PrompterTheme = 'mint' | 'lagoon' | 'night' | 'paper'
+export type PrompterTheme = 'night' | 'paper'
 
 export const DEFAULT_SETTINGS: PrompterSettings = {
   fontSize: 56,
@@ -162,8 +166,9 @@ export const DEFAULT_SETTINGS: PrompterSettings = {
   guidePosition: 30,
   countdown: 3,
   align: 'left',
-  theme: 'mint',
+  theme: 'night',
   mascot: true,
+  cardScale: 1,
 }
 
 const SETTINGS_KEY = 'tele24.settings'
@@ -171,7 +176,12 @@ const SETTINGS_KEY = 'tele24.settings'
 export function loadSettings(): PrompterSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY)
-    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
+    if (raw) {
+      const s = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } as PrompterSettings
+      // Older colour themes map onto the black-and-white ones.
+      if (s.theme !== 'night' && s.theme !== 'paper') s.theme = 'night'
+      return s
+    }
   } catch {
     /* ignore */
   }
