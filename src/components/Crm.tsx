@@ -16,6 +16,12 @@ const STATUS_HELP: Record<VideoStatus, string> = {
 const statusOf = (s: Script): VideoStatus => s.status ?? 'idea'
 const label = (s: VideoStatus) => VIDEO_STATUSES.find((x) => x.id === s)?.label ?? s
 
+function typeLabel(s: Script) {
+  const both = !!s.body.trim() && !!s.altBody?.trim()
+  if (both) return 'Script + cards'
+  return s.mode === 'cards' ? 'Cue cards' : 'Script'
+}
+
 function shortDate(ms: number) {
   return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 }
@@ -127,7 +133,7 @@ export function Crm(props: {
         label(statusOf(s)),
         s.publishDate ?? '',
         s.note ?? '',
-        s.mode === 'cards' ? 'Cue cards' : 'Script',
+        typeLabel(s),
         (s.folderId && folderName.get(s.folderId)) || '',
         new Date(s.updatedAt).toISOString().slice(0, 10),
       ]
@@ -276,7 +282,7 @@ export function Crm(props: {
                       onSave={(v) => props.onPatch(s.id, { note: v || undefined })}
                     />
                   </td>
-                  <td className="crm__muted crm__col-type">{s.mode === 'cards' ? 'Cue cards' : 'Script'}</td>
+                  <td className="crm__muted crm__col-type">{typeLabel(s)}</td>
                   <td className="crm__muted crm__col-updated">{shortDate(s.updatedAt)}</td>
                   <td className="crm__actions">
                     <button className="icon-btn icon-btn--sm" onClick={() => props.onOpen(s)} title="Open cards or script" aria-label={`Open row ${i + 1}`}>
