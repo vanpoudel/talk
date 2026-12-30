@@ -39,7 +39,10 @@ const VIDIQ_MCP_URL = 'https://mcp.vidiq.com/mcp'
 const VIDIQ_TOOLS = ['vidiq_trending_videos', 'vidiq_outliers', 'vidiq_video_transcript', 'vidiq_keyword_research']
 
 const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'x-robots-tag': 'noindex, nofollow' },
+  })
 
 function timingSafeEqual(a: string, b: string) {
   if (a.length !== b.length) return false
@@ -150,6 +153,7 @@ async function handleIdeas(req: Request, env: Env): Promise<Response> {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
       'x-accel-buffering': 'no',
+      'x-robots-tag': 'noindex, nofollow',
     },
   })
 }
