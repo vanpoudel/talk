@@ -17,6 +17,12 @@ interface Env {
   VIDIQ_API_KEY?: string
   APP_PASSCODE?: string
   CLAUDE_MODEL?: string
+  INBOX?: KVNamespace
+}
+
+interface KVNamespace {
+  get(key: string): Promise<string | null>
+  list(opts: { prefix?: string; cursor?: string }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>
 }
 
 interface IdeasRequest {
@@ -158,6 +164,30 @@ export default {
       } catch (e) {
         return json({ error: 'server', message: e instanceof Error ? e.message : 'Unexpected error' }, 500)
       }
+    }
+    if (url.pathname === '/api/inbox') {
+      // Scripts and cue cards that Claude prepares from chat, picked up by the app.
+      if (!env.APP_PASSCODE) return json({ error: 'not_configured', message: 'APP_PASSCODE is not set on the server yet.' }, 503)
+      if (!timingSafeEqual(req.headers.get('x-tele24-passcode') ?? '', env.APP_PASSCODE))
+        return json({ error: 'bad_passcode', message: 'That passcode is not right.' }, 401)
+      if (!env.INBOX) return json({ items: [] })
+      const items: unknown[] = []
+      let cursor: string | undefined
+      do {
+        const page = await env.INBOX.list({ prefix: 'item:', cursor })
+        for (const k of page.keys) {
+          const v = await env.INBOX.get(k.name)
+          if (v) {
+            try {
+              items.push(JSON.parse(v))
+            } catch {
+              /* skip bad entries */
+            }
+          }
+        }
+        cursor = page.list_complete ? undefined : page.cursor
+      } while (cursor)
+      return json({ items })
     }
     if (url.pathname === '/api/health') {
       return json({

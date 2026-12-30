@@ -322,6 +322,12 @@ export function Prompter({ script, onExit, linked = false }: Props) {
   // Tap (not drag) on the text toggles play.
   const down = useRef<{ x: number; y: number; t: number } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
+    // On the second screen, the first click fills the screen (no box over the text).
+    if (linked && !document.fullscreenElement && fsSupported) {
+      document.documentElement.requestFullscreen().catch(() => {})
+      down.current = null
+      return
+    }
     down.current = { x: e.clientX, y: e.clientY, t: Date.now() }
   }
   const onPointerUp = (e: React.PointerEvent) => {
@@ -335,13 +341,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
   }
 
   // ---- two-screen link ----
-  const [isFull, setIsFull] = useState(!!document.fullscreenElement)
-  useEffect(() => {
-    const fn = () => setIsFull(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', fn)
-    return () => document.removeEventListener('fullscreenchange', fn)
-  }, [])
-
   const handlers = useRef<(c: Command) => void>(() => {})
   handlers.current = (c: Command) => {
     switch (c.type) {
@@ -484,15 +483,6 @@ export function Prompter({ script, onExit, linked = false }: Props) {
 
       {bump && <div className="bump">{bump}</div>}
 
-      {linked && !isFull && fsSupported && !playing && (
-        <button className="fill-screen" onClick={toggleFullscreen} onPointerDown={(e) => e.stopPropagation()}>
-          <Icon name="expand" size={20} />
-          <span>
-            <b>Fill this screen</b>
-            <small>Click here once the window is on your Prompter</small>
-          </span>
-        </button>
-      )}
 
       {count !== null && (
         <div className="countdown" aria-live="assertive">
