@@ -315,7 +315,7 @@ function Library() {
     setConfirm({
       title: `Delete “${f.name}”?`,
       body: n
-        ? `The folder goes, but its ${n} script${n === 1 ? '' : 's'} will be kept in Unfiled.`
+        ? `The folder goes, but its ${n} script${n === 1 ? '' : 's'} will stay in All scripts.`
         : 'It’s empty, so nothing else changes.',
       action: async () => {
         await deleteFolder(f.id)
@@ -455,14 +455,6 @@ function Library() {
                 count={countFor({ kind: 'all' })}
                 active={filter.kind === 'all'}
                 onClick={() => pick({ kind: 'all' })}
-              />
-              <FolderChip
-                emoji={<Icon name="inbox" size={17} />}
-                color="butter"
-                label="Unfiled"
-                count={countFor({ kind: 'unfiled' })}
-                active={filter.kind === 'unfiled'}
-                onClick={() => pick({ kind: 'unfiled' })}
               />
               {folders.length > 0 && <div className="folder-list__rule" />}
               {folders.map((f) => (
@@ -763,7 +755,7 @@ function Editor(props: {
           onChange={(e) => props.onChange({ folderId: e.target.value || null }, true)}
           aria-label="Folder"
         >
-          <option value="">Unfiled</option>
+          <option value="">No folder</option>
           {props.folders.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
