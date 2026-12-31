@@ -26,6 +26,7 @@ const PREFS_KEY = 'talk.recorder'
 const NOTES_KEY = 'talk.recorder.notes'
 const NOTES_OPEN_KEY = 'talk.recorder.notesOpen'
 const SIDE_OPEN_KEY = 'talk.recorder.sideOpen'
+const NOTES_W_KEY = 'talk.recorder.notesWidth'
 const NOTES_SIZE_KEY = 'talk.recorder.notesSize'
 
 type Version = 'ideas' | 'cards' | 'script'
@@ -160,6 +161,32 @@ export function Recorder() {
   const [notes, setNotes] = useState(() => localStorage.getItem(NOTES_KEY) ?? '')
   const [notesOpen, setNotesOpen] = useState(() => localStorage.getItem(NOTES_OPEN_KEY) !== '0')
   const [sideOpen, setSideOpen] = useState(() => localStorage.getItem(SIDE_OPEN_KEY) !== '0')
+  const [notesW, setNotesW] = useState(() => Number(localStorage.getItem(NOTES_W_KEY)) || 300)
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault()
+    const x0 = e.clientX
+    const w0 = notesW
+    let w = w0
+    const move = (ev: PointerEvent) => {
+      w = Math.round(Math.max(200, Math.min(Math.min(720, window.innerWidth * 0.5), w0 + ev.clientX - x0)))
+      setNotesW(w)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      document.body.classList.remove('is-resizing')
+      localStorage.setItem(NOTES_W_KEY, String(w))
+    }
+    document.body.classList.add('is-resizing')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  const nudgeNotesW = (d: number) =>
+    setNotesW((w) => {
+      const v = Math.max(200, Math.min(720, w + d))
+      localStorage.setItem(NOTES_W_KEY, String(v))
+      return v
+    })
   const [notesSize, setNotesSize] = useState(() => Number(localStorage.getItem(NOTES_SIZE_KEY)) || 18)
   const [videos, setVideos] = useState<Script[]>([])
 
@@ -462,9 +489,26 @@ export function Recorder() {
         <ThemeToggle />
       </header>
 
-      <div className={`rec__body ${notesOpen ? 'has-notes' : ''} ${sideOpen ? 'has-side' : ''}`}>
+      <div className={`rec__body ${notesOpen ? 'has-notes' : ''} ${sideOpen ? 'has-side' : ''}`} style={{ ['--notes-w' as string]: `${notesW}px` }}>
         {notesOpen && (
           <aside className="rec__notes">
+            <div
+              className="rec__resize"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize notes"
+              title="Drag to resize. Double-click to reset."
+              tabIndex={0}
+              onPointerDown={startResize}
+              onDoubleClick={() => {
+                setNotesW(300)
+                localStorage.setItem(NOTES_W_KEY, '300')
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') nudgeNotesW(-20)
+                if (e.key === 'ArrowRight') nudgeNotesW(20)
+              }}
+            />
             <div className="rec__notes-head">
               <span className="rec__label">Notes</span>
               <div className="rec__notes-tools">
