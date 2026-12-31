@@ -1,3 +1,4 @@
+import { Recorder } from './components/Recorder'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type Folder,
@@ -75,6 +76,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', fn)
   }, [])
   const displayId = hash.startsWith('#display/') ? hash.slice('#display/'.length) : null
+  if (hash === '#record') return <Recorder />
   return displayId ? <DisplayWindow key={displayId} scriptId={displayId} /> : <Library />
 }
 
@@ -445,6 +447,9 @@ function Library() {
           <button className="btn btn--mint ideas-btn" onClick={() => setStudio(true)} title="Find viral video ideas and get fresh scripts">
             <Icon name="spark" size={16} /> <span>Today’s ideas</span>
           </button>
+          <a className="btn btn--ghost" href="#record" target="_blank" rel="noopener" title="Record your camera and microphone to this computer">
+            <i className="rec-dot" /> <span className="hide-sm">Record</span>
+          </a>
           <button className="btn btn--ghost" onClick={() => syncNow()} disabled={syncing} title="Get scripts and cue cards Claude prepared for you">
             <Icon name="inbox" /> <span className="hide-sm">{syncing ? 'Syncing…' : 'Sync'}</span>
           </button>
