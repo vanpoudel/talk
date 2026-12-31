@@ -1980,10 +1980,40 @@ a.btn { text-decoration: none; color: inherit; }
 .rec__top a { color: inherit; }
 .rec__brand { font-weight: 600; font-size: 16px; }
 .rec__note { margin-left: auto; font-size: 13px; color: var(--text-2); }
+.rec__top .btn { margin-left: 8px; }
 
-.rec__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; padding: 24px; max-width: 1400px; width: 100%; margin: 0 auto; }
+.rec__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; padding: 24px; width: 100%; align-items: start; }
+.rec__body.has-notes { grid-template-columns: 300px minmax(0, 1fr) 300px; }
+
+.rec__notes {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: calc(100vh - 106px);
+  min-height: 360px;
+}
+.rec__notes .select { width: 100%; max-width: none; }
+.rec__notes-head { display: flex; align-items: center; justify-content: space-between; }
+.rec__notes-tools { display: flex; gap: 2px; }
+.rec__notes-text {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  padding: 14px 16px;
+  line-height: 1.55;
+  outline: 0;
+}
+.rec__notes-text:focus { border-color: var(--line-strong); }
+.rec__notes-text::placeholder { color: var(--text-3); }
 
 .rec__stage { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Keep the whole video and its buttons on screen on very wide windows. */
+.rec__video, .rec__meter { width: 100%; max-width: calc((100vh - 200px) * 16 / 9); margin: 0 auto; }
 
 .rec__video {
   position: relative;
@@ -2068,7 +2098,13 @@ a.btn { text-decoration: none; color: inherit; }
 .rec__player .modal__actions { align-items: center; }
 .rec__player .rec__hint { margin: 0; flex: 1; }
 
+@media (max-width: 1600px) {
+  .rec__body.has-notes { grid-template-columns: 250px minmax(0, 1fr) 270px; gap: 18px; padding: 18px; }
+  .rec__notes { top: 18px; height: calc(100vh - 94px); }
+}
+
 @media (max-width: 900px) {
-  .rec__body { grid-template-columns: 1fr; padding: 14px; }
+  .rec__body, .rec__body.has-notes { grid-template-columns: 1fr; padding: 14px; }
+  .rec__notes { position: static; height: 320px; order: 2; }
   .rec__note { display: none; }
 }
