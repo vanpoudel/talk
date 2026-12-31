@@ -99,6 +99,29 @@ export function Remote({
     return () => window.removeEventListener('keydown', fn)
   }, [send, status, isCards, stop])
 
+  // Mouse wheel or trackpad on this screen moves the prompter: scroll down to skip
+  // ahead, up to go back. It keeps scrolling at its speed from the new place.
+  const wheelLock = useRef(0)
+  useEffect(() => {
+    const fn = (e: WheelEvent) => {
+      if ((e.target as HTMLElement)?.closest('input, select, textarea')) return
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      if (!dy) return
+      e.preventDefault()
+      if (isCards) {
+        if (Math.abs(dy) < 25) return
+        const now = Date.now()
+        if (now < wheelLock.current) return
+        wheelLock.current = now + 550
+        send({ type: 'card', delta: dy > 0 ? 1 : -1 })
+      } else {
+        send({ type: 'nudge', lines: dy / 70 })
+      }
+    }
+    window.addEventListener('wheel', fn, { passive: false })
+    return () => window.removeEventListener('wheel', fn)
+  }, [send, isCards])
+
   const seek = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
@@ -194,6 +217,13 @@ export function Remote({
           <span>{isCards ? `${connected ? ci + 1 : 0} / ${cards.length} cards` : `${Math.round((status?.progress ?? 0) * 100)}%`}</span>
           <span>{!isCards && status ? `${formatClock(status.secondsLeft)} left` : ''}</span>
         </div>
+        {connected && (
+          <p className="remote__small remote__hint">
+            {isCards
+              ? 'Scroll with your mouse to move between cards.'
+              : 'Scroll with your mouse to skip ahead or go back. It keeps rolling from there.'}
+          </p>
+        )}
 
         <div className="remote__controls">
           {isCards ? (

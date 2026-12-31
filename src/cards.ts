@@ -1,28 +1,28 @@
-// Cue cards: a light text format kept in a script's body, so backups and imports
-// keep working unchanged.
+// Cue cards are plain text kept in a script's body.
 //
-//   # Card title
-//   - bullet point
-//   - another point
+//   First line of a card (shown as its heading)
+//   a point
+//   another point
 //
-//   # Next card
-//   - ...
+//   First line of the next card
+//   ...
 //
-// Lines that start with "#" begin a card. Every other non-empty line is a bullet
-// ("-", "*", "•" or "1." prefixes are optional).
+// An empty line starts a new card. The first line of each card is its heading and
+// the rest are its points. A line holding only a number (1, 2. or 3)) also
+// starts a new card, so numbered sections split by themselves. Older decks written as "# Title" / "- point" still work.
 
 export interface Card {
   title: string
   bullets: string[]
 }
 
-/** What the card editor holds while typing: bullets as raw lines, blank lines allowed. */
-export interface CardDraft {
-  title: string
-  text: string
+const BULLET = /^([-*•]|\d+[.)])\s+/
+
+function isLegacy(body: string) {
+  return /^\s*#/m.test(body)
 }
 
-export function parseCards(body: string): Card[] {
+function parseLegacy(body: string): Card[] {
   const cards: Card[] = []
   let cur: Card | null = null
   for (const raw of body.split('\n')) {
@@ -37,38 +37,36 @@ export function parseCards(body: string): Card[] {
       cur = { title: '', bullets: [] }
       cards.push(cur)
     }
-    cur.bullets.push(line.replace(/^([-*•]|\d+[.)])\s+/, ''))
+    cur.bullets.push(line.replace(BULLET, ''))
   }
   return cards
 }
 
-export function draftsFromBody(body: string): CardDraft[] {
-  return parseCards(body).map((c) => ({ title: c.title, text: c.bullets.join('\n') }))
+export function parseCards(body: string): Card[] {
+  if (isLegacy(body)) return parseLegacy(body)
+  return body
+    .replace(/\r\n?/g, '\n')
+    // A line holding only a section number ("1", "2." or "3)") also starts a new card.
+    .replace(/^[ \t]*\d{1,2}[.):]?[ \t]*$/gm, '')
+    .split(/\n[ \t]*\n/)
+    .map((block) =>
+      block
+        .split('\n')
+        .map((l) => l.trim().replace(BULLET, ''))
+        .filter(Boolean),
+    )
+    .filter((lines) => lines.length > 0)
+    .map(([title, ...bullets]) => ({ title, bullets }))
 }
 
-export function serializeDrafts(drafts: CardDraft[]): string {
-  return drafts
-    .map((d) => {
-      const bullets = d.text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .map((l) => `- ${l.replace(/^([-*•]|\d+[.)])\s+/, '')}`)
-      if (!d.title.trim() && !bullets.length) return ''
-      return [`# ${d.title.trim()}`, ...bullets].join('\n')
-    })
+/** Plain text for the editor: older "# Title / - point" decks are rewritten once. */
+export function toPlainCards(body: string): string {
+  if (!isLegacy(body)) return body
+  return parseLegacy(body)
+    .map((c) => [c.title, ...c.bullets].filter(Boolean).join('\n'))
     .filter(Boolean)
     .join('\n\n')
 }
-
-/** A simple freestyle outline to start from. */
-export const STARTER_CARDS: CardDraft[] = [
-  { title: 'Hook', text: '' },
-  { title: 'Why it matters', text: '' },
-  { title: 'Main point', text: '' },
-  { title: 'Example', text: '' },
-  { title: 'Wrap up and call to action', text: '' },
-]
 
 export function cardStats(body: string) {
   const cards = parseCards(body)
