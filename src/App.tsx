@@ -21,7 +21,7 @@ import { Icon } from './components/Icon'
 import { Prompter } from './components/Prompter'
 import { CardDeck } from './components/CardDeck'
 import { Crm } from './components/Crm'
-import { cardStats, parseCards, toPlainCards } from './cards'
+import { cardStats, parseCards, parseIdeas, toPlainCards } from './cards'
 import { Remote } from './components/Remote'
 import { IdeaStudio } from './components/IdeaStudio'
 import { type Idea, ideaNotes, loadPrefs, savePrefs } from './ideas'
@@ -76,17 +76,21 @@ export default function App() {
     window.addEventListener('hashchange', fn)
     return () => window.removeEventListener('hashchange', fn)
   }, [])
-  const displayId = hash.startsWith('#display/') ? hash.slice('#display/'.length) : null
+  const displayPath = hash.startsWith('#display/') ? hash.slice('#display/'.length) : null
+  const [displayId, displayView] = displayPath ? displayPath.split('/') : [null, null]
   if (hash === '#record') return <Recorder />
-  return displayId ? <DisplayWindow key={displayId} scriptId={displayId} /> : <Library />
+  return displayId ? <DisplayWindow key={displayPath} scriptId={displayId} ideas={displayView === 'ideas'} /> : <Library />
 }
 
 /** The window that sits on the second screen (e.g. an Elgato Prompter) in two-screen mode. */
-function DisplayWindow({ scriptId }: { scriptId: string }) {
+function DisplayWindow({ scriptId, ideas }: { scriptId: string; ideas: boolean }) {
   const [script, setScript] = useState<Script | null | undefined>(undefined)
   useEffect(() => {
     document.title = 'Talk · Prompter screen'
-    listScripts().then((all) => setScript(all.find((s) => s.id === scriptId) ?? null))
+    listScripts().then((all) => {
+      const s = all.find((x) => x.id === scriptId) ?? null
+      setScript(s && ideas ? asIdeas(s) : s)
+    })
   }, [scriptId])
   if (script === undefined) return null
   if (!script)
@@ -96,7 +100,7 @@ function DisplayWindow({ scriptId }: { scriptId: string }) {
         <p className="empty__body">Close this window and press “On my Prompter” again.</p>
       </div>
     )
-  return script.mode === 'cards' ? (
+  return script.mode === 'cards' || script.mode === 'ideas' ? (
     <CardDeck script={script} linked onExit={() => window.close()} />
   ) : (
     <Prompter script={script} linked onExit={() => window.close()} />
@@ -381,9 +385,9 @@ function Library() {
     }
   }
 
-  async function play(s: Script) {
+  async function play(s: Script, ideas = false) {
     await flushSave()
-    setPlaying(s)
+    setPlaying(ideas ? asIdeas(s) : s)
   }
 
   const DAILY = 'Daily ideas'
@@ -415,10 +419,10 @@ function Library() {
     return made
   }
 
-  async function sendToScreen(s: Script) {
+  async function sendToScreen(s: Script, ideas = false) {
     await flushSave()
-    const { win, placed } = await openDisplayWindow(s.id)
-    setRemote({ script: s, placed: win ? placed : null })
+    const { win, placed } = await openDisplayWindow(s.id, ideas ? 'ideas' : undefined)
+    setRemote({ script: ideas ? asIdeas(s) : s, placed: win ? placed : null })
   }
 
   const filterLabel =
@@ -633,8 +637,8 @@ function Library() {
                 onBack={() => setPane('scripts')}
                 onChange={updateScript}
                 onDelete={() => removeScript(selected)}
-                onPlay={() => play(selected)}
-                onSendToScreen={() => sendToScreen(selected)}
+                onPlay={(ideas) => play(selected, ideas)}
+                onSendToScreen={(ideas) => sendToScreen(selected, ideas)}
               />
             ) : (
               <div className="empty empty--editor">
@@ -689,7 +693,7 @@ function Library() {
       {toast && <div className="toast">{toast}</div>}
 
       {playing &&
-        (playing.mode === 'cards' ? (
+        (playing.mode === 'cards' || playing.mode === 'ideas' ? (
           <CardDeck script={playing} onExit={() => setPlaying(null)} />
         ) : (
           <Prompter script={playing} onExit={() => setPlaying(null)} />
@@ -759,14 +763,21 @@ function Editor(props: {
   onBack: () => void
   onChange: (patch: Partial<Script>, immediate?: boolean) => void
   onDelete: () => void
-  onPlay: () => void
-  onSendToScreen: () => void
+  onPlay: (ideas?: boolean) => void
+  onSendToScreen: (ideas?: boolean) => void
 }) {
   const { script: s } = props
-  const isCards = s.mode === 'cards'
+  const [ideasView, setIdeasView] = useState(() => viewFor(s.id) === 'ideas')
+  const showIdeas = (on: boolean) => {
+    setIdeasView(on)
+    rememberView(s.id, on ? 'ideas' : null)
+  }
+  const isCards = !ideasView && s.mode === 'cards'
+  const isScript = !ideasView && !isCards
   const words = countWords(s.body)
   const cs = cardStats(s.body)
-  const ready = isCards ? cs.cards > 0 : words > 0
+  const ideaCount = parseIdeas(s.ideas ?? '').length
+  const ready = ideasView ? ideaCount > 0 : isCards ? cs.cards > 0 : words > 0
   const bodyRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -785,6 +796,7 @@ function Editor(props: {
   }
 
   function setMode(mode: 'script' | 'cards') {
+    showIdeas(false)
     if (mode === (s.mode ?? 'script')) return
     // Each video keeps both versions: switching shows the other one and keeps this one.
     const other = s.altBody ?? ''
@@ -801,13 +813,17 @@ function Editor(props: {
           </button>
         )}
         <div className="seg seg--mode" role="tablist" aria-label="Type">
-          <button role="tab" aria-selected={!isCards} className={!isCards ? 'is-on' : ''} onClick={() => setMode('script')}>
+          <button role="tab" aria-selected={isScript} className={isScript ? 'is-on' : ''} onClick={() => setMode('script')}>
             <Icon name="text" size={15} /> Script
-            {isCards && !!s.altBody?.trim() && <i className="seg__dot" title="This video has a script" />}
+            {!isScript && hasVersion(s, 'script') && <i className="seg__dot" title="This video has a script" />}
           </button>
           <button role="tab" aria-selected={isCards} className={isCards ? 'is-on' : ''} onClick={() => setMode('cards')}>
             <Icon name="cards" size={15} /> Cue cards
-            {!isCards && !!s.altBody?.trim() && <i className="seg__dot" title="This video has cue cards" />}
+            {!isCards && hasVersion(s, 'cards') && <i className="seg__dot" title="This video has cue cards" />}
+          </button>
+          <button role="tab" aria-selected={ideasView} className={ideasView ? 'is-on' : ''} onClick={() => showIdeas(true)}>
+            <Icon name="list" size={15} /> Ideas
+            {!ideasView && !!s.ideas?.trim() && <i className="seg__dot" title="This video has ideas" />}
           </button>
         </div>
         <select
@@ -850,7 +866,18 @@ function Editor(props: {
         aria-label="Title"
       />
 
-      {isCards ? (
+      {ideasView ? (
+        <div className="editor__paper">
+          <textarea
+            className="editor__body editor__body--ideas"
+            value={s.ideas ?? ''}
+            placeholder={'One rough idea per line.\n\n1 Nobody asks questions if nobody knows\n2 Make it for one stranger\n3 …'}
+            onChange={(e) => props.onChange({ ideas: e.target.value })}
+            aria-label="Ideas"
+            autoFocus
+          />
+        </div>
+      ) : isCards ? (
         <CardEditor key={s.id} body={s.body} onChange={(body) => props.onChange({ body })} />
       ) : (
         <div className="editor__paper">
@@ -879,7 +906,11 @@ function Editor(props: {
 
       <div className="editor__foot">
         <div className="stats">
-          {isCards ? (
+          {ideasView ? (
+            <span className="stat">
+              <b>{ideaCount}</b> {ideaCount === 1 ? 'idea' : 'ideas'}
+            </span>
+          ) : isCards ? (
             <>
               <span className="stat">
                 <b>{cs.cards}</b> cards
@@ -902,7 +933,7 @@ function Editor(props: {
         <div className="foot-actions">
           <button
             className="btn btn--ghost screen-btn"
-            onClick={props.onSendToScreen}
+            onClick={() => props.onSendToScreen(ideasView)}
             disabled={!ready}
             title="Show it on a second screen, such as an Elgato Prompter, and control it from here"
           >
@@ -912,9 +943,9 @@ function Editor(props: {
               <small>Second screen</small>
             </span>
           </button>
-          <button className="play-btn" onClick={props.onPlay} disabled={!ready}>
-            <Icon name={isCards ? 'cards' : 'play'} size={20} />
-            <span>{isCards ? 'Present' : 'Roll it'}</span>
+          <button className="play-btn" onClick={() => props.onPlay(ideasView)} disabled={!ready}>
+            <Icon name={ideasView ? 'list' : isCards ? 'cards' : 'play'} size={20} />
+            <span>{isScript ? 'Roll it' : 'Present'}</span>
           </button>
         </div>
       </div>
@@ -1086,6 +1117,35 @@ function FolderDialog(props: {
 }
 
 /** Talk's mark: a speech bubble holding two lines of a script. */
+/** The ideas version of a video, ready to present. */
+function asIdeas(s: Script): Script {
+  return { ...s, mode: 'ideas', body: s.ideas ?? '' }
+}
+
+function hasVersion(s: Script, v: 'script' | 'cards') {
+  const cur = s.mode === 'cards' ? 'cards' : 'script'
+  return !!(cur === v ? s.body : s.altBody)?.trim()
+}
+
+const VIEW_KEY = 'talk.view'
+function viewFor(id: string): string | null {
+  try {
+    return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}')[id] ?? null
+  } catch {
+    return null
+  }
+}
+function rememberView(id: string, v: string | null) {
+  try {
+    const m = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}')
+    if (v) m[id] = v
+    else delete m[id]
+    localStorage.setItem(VIEW_KEY, JSON.stringify(m))
+  } catch {
+    /* ignore */
+  }
+}
+
 function Logo({ size = 24 }: { size?: number }) {
   return (
     <svg className="brand__mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">

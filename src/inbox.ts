@@ -13,6 +13,7 @@ export interface InboxItem {
   /** Optional: both versions of one video. */
   script?: string
   cards?: string
+  ideas?: string
   /** Removes this item from the app. */
   deleted?: boolean
   folder?: string
@@ -88,7 +89,7 @@ export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ adde
       }
       continue
     }
-    const mode = item.mode ?? 'script'
+    const mode = item.mode === 'cards' ? 'cards' : 'script'
     const body = (mode === 'cards' ? item.cards : item.script) ?? item.body
     const alt = (mode === 'cards' ? item.script : item.cards) ?? prev?.altBody
     const s: Script = {
@@ -96,6 +97,7 @@ export async function syncInbox(passcode = loadPrefs().passcode): Promise<{ adde
       title: item.title,
       body,
       altBody: alt,
+      ideas: item.ideas ?? prev?.ideas,
       mode,
       notes: item.notes ?? prev?.notes,
       status: item.status ?? prev?.status,

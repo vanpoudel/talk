@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { ThemeToggle } from '../theme'
 import { type Script, listScripts } from '../db'
-import { parseCards } from '../cards'
+import { parseCards, parseIdeas } from '../cards'
 
 // Records camera and microphone in the browser and writes the file straight to a folder
 // on this computer. Nothing is uploaded: the video never leaves the machine.
@@ -27,10 +27,25 @@ const NOTES_KEY = 'talk.recorder.notes'
 const NOTES_OPEN_KEY = 'talk.recorder.notesOpen'
 const NOTES_SIZE_KEY = 'talk.recorder.notesSize'
 
-/** A video's cue cards (or script) as plain notes. */
-function notesFrom(s: Script) {
-  if (s.mode === 'cards') return parseCards(s.body).map((c) => [c.title, ...c.bullets.map((b) => `• ${b}`)].join('\n')).join('\n\n')
-  return s.body
+type Version = 'ideas' | 'cards' | 'script'
+const VERSION_LABEL: Record<Version, string> = { ideas: 'Ideas', cards: 'Cue cards', script: 'Script' }
+
+/** The versions a video has, with their text as notes. */
+function versionsOf(s: Script): Version[] {
+  const out: Version[] = []
+  if (s.ideas?.trim()) out.push('ideas')
+  const cards = s.mode === 'cards' ? s.body : s.altBody
+  const script = s.mode === 'cards' ? s.altBody : s.body
+  if (cards?.trim()) out.push('cards')
+  if (script?.trim()) out.push('script')
+  return out
+}
+function versionText(s: Script, v: Version) {
+  if (v === 'ideas') return parseIdeas(s.ideas ?? '').map((t, i) => `${i + 1}. ${t}`).join('\n')
+  const cards = s.mode === 'cards' ? s.body : (s.altBody ?? '')
+  const script = s.mode === 'cards' ? (s.altBody ?? '') : s.body
+  if (v === 'cards') return parseCards(cards).map((c) => [c.title, ...c.bullets.map((b) => `• ${b}`)].join('\n')).join('\n\n')
+  return script
 }
 function loadPrefs(): Prefs {
   const d: Prefs = { camId: '', micId: '', quality: '1080', fps: 30, mirror: true, cleanVoice: false }
@@ -162,7 +177,7 @@ export function Recorder() {
   useEffect(() => {
     document.title = 'Talk · Record'
     listScripts()
-      .then((all) => setVideos(all.filter((v) => v.body.trim() || v.altBody?.trim()).sort((a, b) => b.updatedAt - a.updatedAt)))
+      .then((all) => setVideos(all.filter((v) => versionsOf(v).length > 0).sort((a, b) => b.updatedAt - a.updatedAt)))
       .catch(() => {})
   }, [])
 
@@ -180,13 +195,13 @@ export function Recorder() {
       localStorage.setItem(NOTES_SIZE_KEY, String(v))
       return v
     })
-  const fillFrom = (id: string) => {
+  const fillFrom = (value: string) => {
+    const [id, kind] = value.split('|')
     const v = videos.find((x) => x.id === id)
     if (!v) return
-    // Prefer cue cards when the video has both.
-    const cards = v.mode === 'cards' ? v : v.altBody?.trim() ? { ...v, mode: 'cards' as const, body: v.altBody } : v
+    const text = versionText(v, kind as Version)
     if (notes.trim() && !window.confirm('Replace your current notes?')) return
-    setNotes(notesFrom(cards))
+    setNotes(text)
     if (!name) setName(v.title)
   }
 
@@ -457,9 +472,13 @@ export function Recorder() {
               <select className="select" value="" onChange={(e) => fillFrom(e.target.value)} aria-label="Fill notes from a video">
                 <option value="">Fill from a video in Talk…</option>
                 {videos.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.title || 'Untitled'}
-                  </option>
+                  <optgroup key={v.id} label={v.title || 'Untitled'}>
+                    {versionsOf(v).map((k) => (
+                      <option key={k} value={`${v.id}|${k}`}>
+                        {VERSION_LABEL[k]}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             )}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Script } from '../db'
-import { parseCards } from '../cards'
+import { deckCards } from '../cards'
 import { type Command, type Message, type Status, channel } from '../link'
 import { formatClock } from '../speed'
 import { Icon } from './Icon'
@@ -20,8 +20,9 @@ export function Remote({
   onReopen: () => void
   onClose: () => void
 }) {
-  const isCards = script.mode === 'cards'
-  const cards = useMemo(() => (isCards ? parseCards(script.body) : []), [isCards, script.body])
+  const isIdeas = script.mode === 'ideas'
+  const isCards = script.mode === 'cards' || isIdeas
+  const cards = useMemo(() => (isCards ? deckCards(script) : []), [isCards, script])
   const [status, setStatus] = useState<Status | null>(null)
   const [lost, setLost] = useState(false)
   const bc = useRef<BroadcastChannel | null>(null)
@@ -137,7 +138,7 @@ export function Remote({
 
   const stateText = connected
     ? isCards
-      ? `Card ${ci + 1} of ${cards.length}`
+      ? `${isIdeas ? 'Idea' : 'Card'} ${ci + 1} of ${cards.length}`
       : status!.playing
         ? 'Scrolling'
         : status!.ended
@@ -214,13 +215,13 @@ export function Remote({
           <div className="remote__scrub-fill" style={{ transform: `scaleX(${status?.progress ?? 0})` }} />
         </div>
         <div className="remote__time">
-          <span>{isCards ? `${connected ? ci + 1 : 0} / ${cards.length} cards` : `${Math.round((status?.progress ?? 0) * 100)}%`}</span>
+          <span>{isCards ? `${connected ? ci + 1 : 0} / ${cards.length} ${isIdeas ? 'ideas' : 'cards'}` : `${Math.round((status?.progress ?? 0) * 100)}%`}</span>
           <span>{!isCards && status ? `${formatClock(status.secondsLeft)} left` : ''}</span>
         </div>
         {connected && (
           <p className="remote__small remote__hint">
             {isCards
-              ? 'Scroll with your mouse to move between cards.'
+              ? isIdeas ? 'Scroll with your mouse to move between ideas.' : 'Scroll with your mouse to move between cards.'
               : 'Scroll with your mouse to skip ahead or go back. It keeps rolling from there.'}
           </p>
         )}

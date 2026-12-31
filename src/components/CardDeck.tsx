@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type PrompterSettings, type Script, loadSettings, saveSettings } from '../db'
-import { parseCards } from '../cards'
+import { deckCards } from '../cards'
 import { type Command, type Message, channel } from '../link'
 import { formatClock } from '../speed'
 import { Icon } from './Icon'
@@ -14,7 +14,9 @@ const SCALE_MAX = 1.8
  * the mouse wheel, a click on either half of the screen, or a swipe.
  */
 export function CardDeck({ script, onExit, linked = false }: { script: Script; onExit: () => void; linked?: boolean }) {
-  const cards = useMemo(() => parseCards(script.body), [script.body])
+  const isIdeas = script.mode === 'ideas'
+  const cards = useMemo(() => deckCards(script), [script])
+  const listRef = useRef<HTMLOListElement>(null)
   const [index, setIndex] = useState(0)
   const [dir, setDir] = useState<1 | -1>(1)
   const [settings, setSettings] = useState<PrompterSettings>(loadSettings)
@@ -216,6 +218,11 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked, index, settings])
 
+  useEffect(() => {
+    if (!isIdeas) return
+    listRef.current?.querySelector<HTMLElement>(`[data-i="${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [isIdeas, index])
+
   const flip = `scale(${settings.mirror ? -1 : 1}, ${settings.flipVertical ? -1 : 1})`
 
   return (
@@ -231,7 +238,16 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
       >
-        {card ? (
+        {isIdeas && cards.length > 0 ? (
+          <ol className="deck__ideas" ref={listRef}>
+            {cards.map((c, i) => (
+              <li key={i} className={i === index ? 'is-on' : i < index ? 'is-past' : ''} data-i={i}>
+                <span className="deck__ideas-num">{i + 1}</span>
+                <span>{c.title}</span>
+              </li>
+            ))}
+          </ol>
+        ) : card ? (
           <article key={index} className={`deck__card ${dir > 0 ? 'from-right' : 'from-left'}`}>
             {card.title && <h1 className="deck__title">{card.title}</h1>}
             {card.bullets.length > 0 && (
@@ -244,8 +260,8 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
           </article>
         ) : (
           <div className="deck__card deck__empty">
-            <h1 className="deck__title">No cards yet</h1>
-            <p>Add a card with a title and a few points, then come back.</p>
+            <h1 className="deck__title">{isIdeas ? 'No ideas yet' : 'No cards yet'}</h1>
+            <p>{isIdeas ? 'Add one idea per line, then come back.' : 'Add a card with a title and a few points, then come back.'}</p>
           </div>
         )}
 
@@ -271,7 +287,7 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
         <button className="p-btn" onClick={exit} aria-label="Back to scripts" title="Back (Esc)">
           <Icon name="back" />
         </button>
-        <div className="deck__name truncate">{script.title || 'Untitled cards'}</div>
+        <div className="deck__name truncate">{script.title || (isIdeas ? 'Ideas' : 'Untitled cards')}</div>
         <button className="deck__clock" onClick={() => (startedAt.current = Date.now(), setElapsed(0))} title="Recording time. Click to reset.">
           {formatClock(elapsed)}
         </button>
@@ -286,7 +302,7 @@ export function CardDeck({ script, onExit, linked = false }: { script: Script; o
           <b>
             {total ? index + 1 : 0} / {total}
           </b>
-          <small>card</small>
+          <small>{isIdeas ? 'idea' : 'card'}</small>
         </div>
         <button className="p-btn" onClick={() => go(1)} disabled={index >= total - 1} aria-label="Next card" title="Next (→)">
           <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>

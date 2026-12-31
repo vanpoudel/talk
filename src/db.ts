@@ -23,9 +23,11 @@ export interface Script {
   /** Research notes (sources, why it's trending). Shown in the editor, never on the prompter. */
   notes?: string
   /** 'cards' = cue cards (a title and bullet points per card) for freestyle recording. */
-  mode?: 'script' | 'cards'
+  mode?: 'script' | 'cards' | 'ideas'
   /** The other version of this video: the script while cards are shown, or the cards while the script is shown. */
   altBody?: string
+  /** Ideas only: a rough numbered list, one idea per line. Kept beside the script and cards. */
+  ideas?: string
   /** Where the video is in the pipeline (Content CRM). */
   status?: VideoStatus
   /** Planned publish date, YYYY-MM-DD. */
