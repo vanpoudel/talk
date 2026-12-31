@@ -1,3 +1,4 @@
+import { ThemeToggle } from './theme'
 import { Recorder } from './components/Recorder'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -444,6 +445,7 @@ function Library() {
           <span className="brand__name">Talk</span>
         </div>
         <div className="topbar__actions">
+          <ThemeToggle />
           <button className="btn btn--mint ideas-btn" onClick={() => setStudio(true)} title="Find viral video ideas and get fresh scripts">
             <Icon name="spark" size={16} /> <span>Today’s ideas</span>
           </button>
@@ -1090,7 +1092,7 @@ function Logo({ size = 24 }: { size?: number }) {
       <rect width="24" height="24" rx="6" fill="currentColor" />
       <path
         d="M6.4 5.8h11.2a1.9 1.9 0 0 1 1.9 1.9v6.6a1.9 1.9 0 0 1-1.9 1.9h-6.3l-3.6 3v-3H6.4a1.9 1.9 0 0 1-1.9-1.9V7.7a1.9 1.9 0 0 1 1.9-1.9z"
-        fill="#fff"
+        fill="var(--bg)"
       />
       <rect x="7.4" y="8.9" width="9.2" height="1.7" rx="0.85" fill="currentColor" />
       <rect x="7.4" y="11.9" width="5.6" height="1.7" rx="0.85" fill="currentColor" />
