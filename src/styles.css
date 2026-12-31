@@ -27,8 +27,32 @@
 
   --f: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --on-primary: #ffffff;
   color-scheme: light;
 }
+
+/* Dark mode: same layout, inverted greys. */
+:root[data-theme='dark'] {
+  --bg: #0b0b0c;
+  --surface: #151517;
+  --subtle: #1c1c1f;
+  --hover: #232327;
+  --active: #2a2a2e;
+  --line: #27272a;
+  --line-strong: #3f3f46;
+  --text: #f4f4f5;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --primary: #f4f4f5;
+  --primary-hover: #d4d4d8;
+  --on-primary: #0a0a0a;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+.theme-toggle svg { display: block; }
 
 * { box-sizing: border-box; }
 
@@ -85,7 +109,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 .remote__big:not(.btn--ghost) {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .btn--mint:hover:not(:disabled),
@@ -556,7 +580,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   padding: 0 18px 0 16px;
   border-radius: var(--r);
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   font-weight: 600;
   box-shadow: var(--shadow-sm);
   transition: background 120ms ease;
@@ -673,7 +697,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   padding: 10px 16px;
   border-radius: var(--r);
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   font-size: 13px;
   font-weight: 500;
   box-shadow: var(--shadow-lg);
@@ -1384,7 +1408,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 
 .chip-btn:hover:not(:disabled) { background: var(--subtle); color: var(--text); }
 
-.chip-btn.is-on { background: var(--text); border-color: var(--text); color: #fff; }
+.chip-btn.is-on { background: var(--text); border-color: var(--text); color: var(--on-primary); }
 
 .remote__keys { margin: 12px 0 0; font-size: 12px; color: var(--text-3); }
 
@@ -1501,7 +1525,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   font-weight: 700;
 }
 
-.steps li.is-done .steps__dot { background: var(--text); border-color: var(--text); color: #fff; }
+.steps li.is-done .steps__dot { background: var(--text); border-color: var(--text); color: var(--on-primary); }
 
 .steps li.is-live .steps__dot {
   border-color: var(--text);
@@ -1737,13 +1761,13 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 
 .crm__filters button:hover { background: var(--subtle); color: var(--text); }
 
-.crm__filters button.is-on { background: var(--text); border-color: var(--text); color: #fff; }
+.crm__filters button.is-on { background: var(--text); border-color: var(--text); color: var(--on-primary); }
 
 .crm__filters button span { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 
-.crm__filters button.is-on span { color: rgba(255, 255, 255, 0.6); }
+.crm__filters button.is-on span { color: var(--on-primary); opacity: 0.6; }
 
-.crm__filters button.is-on .dot { box-shadow: 0 0 0 1.5px #fff; }
+.crm__filters button.is-on .dot { box-shadow: 0 0 0 1.5px var(--on-primary); }
 
 .crm__table-wrap { flex: 1; min-height: 0; overflow: auto; }
 
@@ -1974,7 +1998,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); display: inline-block; }
 a.btn { text-decoration: none; color: inherit; }
 
-.rec { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg, #fafafa); }
+.rec { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
 
 .rec__top { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .rec__top a { color: inherit; }
@@ -2065,12 +2089,12 @@ a.btn { text-decoration: none; color: inherit; }
   border-radius: 999px;
   font-weight: 600;
   font-size: 15px;
-  color: #fff;
+  color: var(--on-primary);
   background: var(--text, #0a0a0a);
 }
 .rec__go:disabled { opacity: 0.4; }
 .rec__go i { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); }
-.rec__stop { background: var(--danger); }
+.rec__stop { background: var(--danger); color: #fff; }
 .rec__stop i { width: 11px; height: 11px; border-radius: 2px; background: #fff; }
 .rec__saving { font-size: 14px; color: var(--text-2); }
 

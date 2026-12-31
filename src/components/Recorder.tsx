@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { ThemeToggle } from '../theme'
 import { type Script, listScripts } from '../db'
 import { parseCards } from '../cards'
 
@@ -432,6 +433,7 @@ export function Recorder() {
           </button>
         )}
         <span className="rec__note">Saved on this computer only. Nothing is uploaded.</span>
+        <ThemeToggle />
       </header>
 
       <div className={`rec__body ${notesOpen ? 'has-notes' : ''}`}>

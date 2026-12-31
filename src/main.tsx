@@ -5,6 +5,9 @@ import '@fontsource/instrument-sans/500.css'
 import '@fontsource/instrument-sans/600.css'
 import './styles.css'
 import App from './App'
+import { applyTheme, initialTheme } from './theme'
+
+applyTheme(initialTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
