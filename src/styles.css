@@ -2132,3 +2132,38 @@ a.btn { text-decoration: none; color: inherit; }
   .rec__notes { position: static; height: 320px; order: 2; }
   .rec__note { display: none; }
 }
+
+/* ------------------------------------------------------------------ ideas */
+
+.editor__body--ideas { font-size: 18px; line-height: 1.9; }
+
+.deck__ideas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 1300px;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  align-self: stretch;
+  font-size: calc(min(3.4vw, 5.6vh) * var(--card-scale, 1));
+  font-weight: 600;
+  line-height: 1.3;
+}
+.deck__ideas::-webkit-scrollbar { display: none; }
+.deck__ideas li {
+  display: flex;
+  gap: 0.6em;
+  padding: 0.35em 0;
+  color: var(--p-dim);
+  transition: color 200ms ease, opacity 200ms ease;
+}
+.deck__ideas li.is-on { color: var(--p-text); }
+.deck__ideas li.is-past { opacity: 0.45; }
+.deck__ideas-num { flex: none; min-width: 1.4em; font-variant-numeric: tabular-nums; color: var(--p-faint); }
+.deck__ideas li.is-on .deck__ideas-num { color: var(--p-text); }
+
+@media (max-width: 700px) {
+  .deck__ideas { font-size: calc(min(6vw, 4.6vh) * var(--card-scale, 1)); }
+}

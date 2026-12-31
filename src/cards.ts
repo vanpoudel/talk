@@ -73,3 +73,16 @@ export function cardStats(body: string) {
   const points = cards.reduce((n, c) => n + c.bullets.length, 0)
   return { cards: cards.length, points }
 }
+
+/** Ideas only: one rough idea per line. Numbers and bullets at the start are dropped. */
+export function parseIdeas(text: string): string[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim().replace(/^(\d{1,2}[.):-]?|[-*•])\s*/, '').trim())
+    .filter(Boolean)
+}
+
+/** What a deck shows: cue cards, or each idea as its own line. */
+export function deckCards(script: { mode?: string; body: string }): Card[] {
+  return script.mode === 'ideas' ? parseIdeas(script.body).map((title) => ({ title, bullets: [] })) : parseCards(script.body)
+}

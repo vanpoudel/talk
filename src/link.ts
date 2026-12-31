@@ -59,7 +59,7 @@ declare global {
  * window management permission), the window is placed straight onto the second screen,
  * preferring one that looks like an Elgato Prompter.
  */
-export async function openDisplayWindow(scriptId: string): Promise<{ win: Window | null; placed: string | null }> {
+export async function openDisplayWindow(scriptId: string, view?: 'ideas'): Promise<{ win: Window | null; placed: string | null }> {
   let features = 'popup,width=1024,height=600'
   let placed: string | null = null
   try {
@@ -78,6 +78,6 @@ export async function openDisplayWindow(scriptId: string): Promise<{ win: Window
   } catch {
     /* permission refused or not supported: open a normal window the user can drag across */
   }
-  const win = window.open(`${location.pathname}#display/${scriptId}`, 'tele24-display', features)
+  const win = window.open(`${location.pathname}#display/${scriptId}${view ? `/${view}` : ''}`, 'tele24-display', features)
   return { win, placed }
 }
