@@ -2008,8 +2008,8 @@ a.btn { text-decoration: none; color: inherit; }
 
 .rec__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px; width: 100%; align-items: start; }
 .rec__body.has-side { grid-template-columns: minmax(0, 1fr) 300px; }
-.rec__body.has-notes { grid-template-columns: 300px minmax(0, 1fr); }
-.rec__body.has-notes.has-side { grid-template-columns: 300px minmax(0, 1fr) 300px; }
+.rec__body.has-notes { grid-template-columns: var(--notes-w, 300px) minmax(0, 1fr); }
+.rec__body.has-notes.has-side { grid-template-columns: var(--notes-w, 300px) minmax(0, 1fr) 300px; }
 
 .rec__notes {
   position: sticky;
@@ -2021,6 +2021,34 @@ a.btn { text-decoration: none; color: inherit; }
   min-height: 360px;
 }
 .rec__notes .select { width: 100%; max-width: none; }
+.rec__resize {
+  position: absolute;
+  top: 0;
+  right: -14px;
+  width: 10px;
+  height: 100%;
+  cursor: col-resize;
+  border-radius: 999px;
+  touch-action: none;
+  z-index: 2;
+}
+.rec__resize::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 2px;
+  height: 40px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--line-strong);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.rec__notes:hover .rec__resize::after,
+.rec__resize:focus-visible::after,
+body.is-resizing .rec__resize::after { opacity: 1; background: var(--text-3); }
+body.is-resizing { cursor: col-resize; user-select: none; }
 .rec__notes-head { display: flex; align-items: center; justify-content: space-between; }
 .rec__notes-tools { display: flex; gap: 2px; }
 .rec__notes-text {
@@ -2127,14 +2155,15 @@ a.btn { text-decoration: none; color: inherit; }
 @media (max-width: 1600px) {
   .rec__body { gap: 18px; padding: 18px; }
   .rec__body.has-side { grid-template-columns: minmax(0, 1fr) 270px; }
-  .rec__body.has-notes { grid-template-columns: 250px minmax(0, 1fr); }
-  .rec__body.has-notes.has-side { grid-template-columns: 250px minmax(0, 1fr) 270px; }
+  .rec__body.has-notes { grid-template-columns: var(--notes-w, 250px) minmax(0, 1fr); }
+  .rec__body.has-notes.has-side { grid-template-columns: var(--notes-w, 250px) minmax(0, 1fr) 270px; }
   .rec__notes { top: 18px; height: calc(100vh - 94px); }
 }
 
 @media (max-width: 900px) {
   .rec__body, .rec__body.has-notes, .rec__body.has-side, .rec__body.has-notes.has-side { grid-template-columns: 1fr; padding: 14px; }
   .rec__notes { position: static; height: 320px; order: 2; }
+  .rec__resize { display: none; }
   .rec__note { display: none; }
 }
 
