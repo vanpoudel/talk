@@ -25,6 +25,7 @@ interface Prefs {
 const PREFS_KEY = 'talk.recorder'
 const NOTES_KEY = 'talk.recorder.notes'
 const NOTES_OPEN_KEY = 'talk.recorder.notesOpen'
+const SIDE_OPEN_KEY = 'talk.recorder.sideOpen'
 const NOTES_SIZE_KEY = 'talk.recorder.notesSize'
 
 type Version = 'ideas' | 'cards' | 'script'
@@ -158,6 +159,7 @@ export function Recorder() {
   const [playing, setPlaying] = useState<Take | null>(null)
   const [notes, setNotes] = useState(() => localStorage.getItem(NOTES_KEY) ?? '')
   const [notesOpen, setNotesOpen] = useState(() => localStorage.getItem(NOTES_OPEN_KEY) !== '0')
+  const [sideOpen, setSideOpen] = useState(() => localStorage.getItem(SIDE_OPEN_KEY) !== '0')
   const [notesSize, setNotesSize] = useState(() => Number(localStorage.getItem(NOTES_SIZE_KEY)) || 18)
   const [videos, setVideos] = useState<Script[]>([])
 
@@ -188,6 +190,10 @@ export function Recorder() {
   const toggleNotes = (open: boolean) => {
     setNotesOpen(open)
     localStorage.setItem(NOTES_OPEN_KEY, open ? '1' : '0')
+  }
+  const toggleSide = (open: boolean) => {
+    setSideOpen(open)
+    localStorage.setItem(SIDE_OPEN_KEY, open ? '1' : '0')
   }
   const sizeNotes = (d: number) =>
     setNotesSize((n) => {
@@ -448,10 +454,15 @@ export function Recorder() {
           </button>
         )}
         <span className="rec__note">Saved on this computer only. Nothing is uploaded.</span>
+        {!sideOpen && (
+          <button className="btn btn--sm btn--ghost" onClick={() => toggleSide(true)}>
+            <Icon name="settings" size={15} /> Show settings
+          </button>
+        )}
         <ThemeToggle />
       </header>
 
-      <div className={`rec__body ${notesOpen ? 'has-notes' : ''}`}>
+      <div className={`rec__body ${notesOpen ? 'has-notes' : ''} ${sideOpen ? 'has-side' : ''}`}>
         {notesOpen && (
           <aside className="rec__notes">
             <div className="rec__notes-head">
@@ -539,7 +550,14 @@ export function Recorder() {
           {error && stream && <p className="form-error">{error}</p>}
         </div>
 
+        {sideOpen && (
         <aside className="rec__side">
+          <div className="rec__notes-head">
+            <span className="rec__label">Settings</span>
+            <button className="icon-btn icon-btn--sm" onClick={() => toggleSide(false)} aria-label="Hide settings" title="Hide settings">
+              <Icon name="close" size={15} />
+            </button>
+          </div>
           <label className="rec__field">
             <span>Name</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Do not tell anyone, take 1" disabled={busy} />
@@ -638,6 +656,7 @@ export function Recorder() {
             </div>
           )}
         </aside>
+        )}
       </div>
 
       {playing?.url && (
