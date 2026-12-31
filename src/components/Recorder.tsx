@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { type Script, listScripts } from '../db'
+import { parseCards } from '../cards'
 
 // Records camera and microphone in the browser and writes the file straight to a folder
 // on this computer. Nothing is uploaded: the video never leaves the machine.
@@ -20,6 +22,15 @@ interface Prefs {
   cleanVoice: boolean
 }
 const PREFS_KEY = 'talk.recorder'
+const NOTES_KEY = 'talk.recorder.notes'
+const NOTES_OPEN_KEY = 'talk.recorder.notesOpen'
+const NOTES_SIZE_KEY = 'talk.recorder.notesSize'
+
+/** A video's cue cards (or script) as plain notes. */
+function notesFrom(s: Script) {
+  if (s.mode === 'cards') return parseCards(s.body).map((c) => [c.title, ...c.bullets.map((b) => `• ${b}`)].join('\n')).join('\n\n')
+  return s.body
+}
 function loadPrefs(): Prefs {
   const d: Prefs = { camId: '', micId: '', quality: '1080', fps: 30, mirror: true, cleanVoice: false }
   try {
@@ -129,6 +140,10 @@ export function Recorder() {
   const [takes, setTakes] = useState<Take[]>([])
   const [level, setLevel] = useState(0)
   const [playing, setPlaying] = useState<Take | null>(null)
+  const [notes, setNotes] = useState(() => localStorage.getItem(NOTES_KEY) ?? '')
+  const [notesOpen, setNotesOpen] = useState(() => localStorage.getItem(NOTES_OPEN_KEY) !== '0')
+  const [notesSize, setNotesSize] = useState(() => Number(localStorage.getItem(NOTES_SIZE_KEY)) || 18)
+  const [videos, setVideos] = useState<Script[]>([])
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const recRef = useRef<MediaRecorder | null>(null)
@@ -145,7 +160,34 @@ export function Recorder() {
 
   useEffect(() => {
     document.title = 'Talk · Record'
+    listScripts()
+      .then((all) => setVideos(all.filter((v) => v.body.trim() || v.altBody?.trim()).sort((a, b) => b.updatedAt - a.updatedAt)))
+      .catch(() => {})
   }, [])
+
+  useEffect(() => {
+    const t = window.setTimeout(() => localStorage.setItem(NOTES_KEY, notes), 300)
+    return () => window.clearTimeout(t)
+  }, [notes])
+  const toggleNotes = (open: boolean) => {
+    setNotesOpen(open)
+    localStorage.setItem(NOTES_OPEN_KEY, open ? '1' : '0')
+  }
+  const sizeNotes = (d: number) =>
+    setNotesSize((n) => {
+      const v = Math.max(13, Math.min(40, n + d))
+      localStorage.setItem(NOTES_SIZE_KEY, String(v))
+      return v
+    })
+  const fillFrom = (id: string) => {
+    const v = videos.find((x) => x.id === id)
+    if (!v) return
+    // Prefer cue cards when the video has both.
+    const cards = v.mode === 'cards' ? v : v.altBody?.trim() ? { ...v, mode: 'cards' as const, body: v.altBody } : v
+    if (notes.trim() && !window.confirm('Replace your current notes?')) return
+    setNotes(notesFrom(cards))
+    if (!name) setName(v.title)
+  }
 
   // Remembered folder.
   useEffect(() => {
@@ -384,10 +426,51 @@ export function Recorder() {
           <Icon name="back" />
         </a>
         <span className="rec__brand">Record</span>
+        {!notesOpen && (
+          <button className="btn btn--sm btn--ghost" onClick={() => toggleNotes(true)}>
+            <Icon name="text" size={15} /> Show notes
+          </button>
+        )}
         <span className="rec__note">Saved on this computer only. Nothing is uploaded.</span>
       </header>
 
-      <div className="rec__body">
+      <div className={`rec__body ${notesOpen ? 'has-notes' : ''}`}>
+        {notesOpen && (
+          <aside className="rec__notes">
+            <div className="rec__notes-head">
+              <span className="rec__label">Notes</span>
+              <div className="rec__notes-tools">
+                <button className="icon-btn icon-btn--sm" onClick={() => sizeNotes(-2)} aria-label="Smaller text" title="Smaller text">
+                  <span className="aa aa--sm">A</span>
+                </button>
+                <button className="icon-btn icon-btn--sm" onClick={() => sizeNotes(2)} aria-label="Bigger text" title="Bigger text">
+                  <span className="aa aa--lg">A</span>
+                </button>
+                <button className="icon-btn icon-btn--sm" onClick={() => toggleNotes(false)} aria-label="Hide notes" title="Hide notes">
+                  <Icon name="close" size={15} />
+                </button>
+              </div>
+            </div>
+            {videos.length > 0 && (
+              <select className="select" value="" onChange={(e) => fillFrom(e.target.value)} aria-label="Fill notes from a video">
+                <option value="">Fill from a video in Talk…</option>
+                {videos.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.title || 'Untitled'}
+                  </option>
+                ))}
+              </select>
+            )}
+            <textarea
+              className="rec__notes-text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              style={{ fontSize: notesSize }}
+              placeholder={'Type or paste your notes here.\n\nThey stay on this computer and are kept for next time.'}
+              aria-label="Notes"
+            />
+          </aside>
+        )}
         <div className="rec__stage">
           <div className={`rec__video ${state === 'recording' ? 'is-live' : ''}`}>
             {stream ? (
