@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/cards.ts","./src/db.ts","./src/ideas.ts","./src/inbox.ts","./src/link.ts","./src/main.tsx","./src/speed.ts","./src/components/CardDeck.tsx","./src/components/Crm.tsx","./src/components/Icon.tsx","./src/components/IdeaStudio.tsx","./src/components/Prompter.tsx","./src/components/Remote.tsx"],"version":"5.9.3"}

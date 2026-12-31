@@ -19,7 +19,7 @@ import { Icon } from './components/Icon'
 import { Prompter } from './components/Prompter'
 import { CardDeck } from './components/CardDeck'
 import { Crm } from './components/Crm'
-import { type CardDraft, STARTER_CARDS, cardStats, draftsFromBody, serializeDrafts } from './cards'
+import { cardStats, parseCards, toPlainCards } from './cards'
 import { Remote } from './components/Remote'
 import { IdeaStudio } from './components/IdeaStudio'
 import { type Idea, ideaNotes, loadPrefs, savePrefs } from './ideas'
@@ -246,7 +246,7 @@ function Library() {
     const s: Script = {
       id: uid(),
       title: '',
-      body: mode === 'cards' ? serializeDrafts(STARTER_CARDS) : '',
+      body: '',
       mode,
       folderId: filter.kind === 'folder' ? filter.id : null,
       createdAt: now,
@@ -579,7 +579,7 @@ function Library() {
                         <span className="script-card__title">{s.title || 'Untitled script'}</span>
                         <span className="script-card__snippet">
                           {(isCards
-                            ? draftsFromBody(s.body)
+                            ? parseCards(s.body)
                                 .map((c) => c.title)
                                 .filter(Boolean)
                                 .join(' · ')
@@ -781,7 +781,7 @@ function Editor(props: {
     if (mode === (s.mode ?? 'script')) return
     // Each video keeps both versions: switching shows the other one and keeps this one.
     const other = s.altBody ?? ''
-    const body = other.trim() ? other : mode === 'cards' ? serializeDrafts(STARTER_CARDS) : ''
+    const body = other
     props.onChange({ mode, body, altBody: s.body }, true)
   }
 
@@ -915,92 +915,54 @@ function Editor(props: {
   )
 }
 
-/** Builds cue cards: a title and bullet points (one per line) for each card. */
+/** Cue cards as one plain text box: an empty line starts a new card, and each card's first line is its heading. */
 function CardEditor({ body, onChange }: { body: string; onChange: (body: string) => void }) {
-  const [cards, setCards] = useState<CardDraft[]>(() => {
-    const d = draftsFromBody(body)
-    return d.length ? d : STARTER_CARDS.map((c) => ({ ...c }))
-  })
-  const focusNext = useRef<number | null>(null)
-  const listRef = useRef<HTMLOListElement>(null)
-
+  const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
-    if (!body.trim()) onChange(serializeDrafts(cards))
-    // only when an empty deck is first opened
+    const plain = toPlainCards(body)
+    if (plain !== body) onChange(plain)
+    if (!body.trim()) ref.current?.focus()
+    // only when a deck is first opened
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  const text = toPlainCards(body)
+  const cards = parseCards(text)
 
-  const commit = (next: CardDraft[]) => {
-    setCards(next)
-    onChange(serializeDrafts(next))
+  async function paste() {
+    try {
+      const t = await navigator.clipboard.readText()
+      if (t) onChange(text ? `${text}\n\n${t}` : t)
+    } catch {
+      ref.current?.focus()
+    }
   }
-  const edit = (i: number, patch: Partial<CardDraft>) => commit(cards.map((c, j) => (j === i ? { ...c, ...patch } : c)))
-  const move = (i: number, d: number) => {
-    const j = i + d
-    if (j < 0 || j >= cards.length) return
-    const next = [...cards]
-    ;[next[i], next[j]] = [next[j], next[i]]
-    commit(next)
-  }
-  const remove = (i: number) => commit(cards.filter((_, j) => j !== i))
-  const add = () => {
-    focusNext.current = cards.length
-    commit([...cards, { title: '', text: '' }])
-  }
-
-  useEffect(() => {
-    if (focusNext.current === null) return
-    const el = listRef.current?.querySelectorAll<HTMLInputElement>('.card-edit__title')[focusNext.current]
-    el?.focus()
-    focusNext.current = null
-  }, [cards.length])
 
   return (
-    <div className="card-editor">
-      <ol className="card-editor__list" ref={listRef}>
-        {cards.map((c, i) => (
-          <li key={i} className="card-edit">
-            <div className="card-edit__head">
-              <span className="card-edit__num">{String(i + 1).padStart(2, '0')}</span>
-              <input
-                className="card-edit__title"
-                value={c.title}
-                placeholder="Card title, e.g. the subtopic"
-                onChange={(e) => edit(i, { title: e.target.value })}
-                aria-label={`Card ${i + 1} title`}
-              />
-              <div className="card-edit__tools">
-                <button className="icon-btn icon-btn--sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move card up" title="Move up">
-                  <Icon name="up" size={15} />
-                </button>
-                <button
-                  className="icon-btn icon-btn--sm"
-                  onClick={() => move(i, 1)}
-                  disabled={i === cards.length - 1}
-                  aria-label="Move card down"
-                  title="Move down"
-                >
-                  <Icon name="down" size={15} />
-                </button>
-                <button className="icon-btn icon-btn--sm" onClick={() => remove(i)} aria-label="Delete card" title="Delete card">
-                  <Icon name="close" size={15} />
-                </button>
-              </div>
-            </div>
-            <textarea
-              className="card-edit__bullets"
-              value={c.text}
-              rows={Math.max(1, c.text.split('\n').length)}
-              placeholder="Add points, one per line"
-              onChange={(e) => edit(i, { text: e.target.value })}
-              aria-label={`Card ${i + 1} points`}
-            />
-          </li>
-        ))}
-      </ol>
-      <button className="card-editor__add" onClick={add}>
-        <Icon name="plus" size={16} /> Add card
-      </button>
+    <div className="card-text">
+      <div className="editor__paper">
+        <textarea
+          ref={ref}
+          className="editor__body"
+          value={text}
+          placeholder={'Paste your script here.\n\nPress Enter twice to start a new card.\nThe first line of each card is its heading.'}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label="Cue cards"
+        />
+        {!text && (
+          <button className="paste-pill" onClick={paste}>
+            Paste from clipboard
+          </button>
+        )}
+      </div>
+      <div className="card-text__foot">
+        <ol className="card-text__chips" aria-label="Cards">
+          {cards.map((c, i) => (
+            <li key={i} title={[c.title, ...c.bullets].join('\n')}>
+              <b>{i + 1}</b> {c.title}
+            </li>
+          ))}
+        </ol>
+      </div>
     </div>
   )
 }
